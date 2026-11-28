@@ -25,8 +25,12 @@ class RecoverySafetyTests(unittest.TestCase):
                 return json.dumps([{'ifname':'vai-host','ifindex':8,'ifalias':'vpn-app-isolation:'+'a'*32,'linkinfo':{'info_kind':'veth'}}])
             return ''
         with tempfile.TemporaryDirectory() as directory:
-            engine=Engine(Path(directory),execute);engine.marker.write_text('{corrupt')
-            with self.assertRaises(ValueError): engine.ensure({})
+            engine=Engine(Path(directory),execute)
+            for broken in ['{corrupt','[]','true','3','"scalar"']:
+                engine.marker.write_text(broken)
+                with self.assertRaises((ValueError,AttributeError)):
+                    engine.ensure({})
+                self.assertEqual(calls[-1],['/usr/sbin/ip','link','set','vai-host','down'])
         self.assertIn(['/usr/sbin/ip','link','set','vai-host','down'],calls)
         self.assertFalse(any('delete' in c or 'flush' in c for c in calls))
 

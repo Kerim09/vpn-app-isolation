@@ -11,6 +11,11 @@ from vpn_app_isolation.networking.engine import Engine
 
 
 class PolicyTests(unittest.TestCase):
+    def engine(self, execute):
+        temporary=tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        return Engine(Path(temporary.name),execute)
+
     def test_rejects_untrusted_interface_injection(self):
         for value in ['x; reboot', '../wg', '-eth', 'eth\n0', 'a'*16, '']:
             with self.assertRaises(IsolationError):
@@ -29,7 +34,7 @@ class PolicyTests(unittest.TestCase):
             if args[:3] == ['/usr/sbin/ip', 'route', 'flush']:
                 raise IsolationError('injected failure')
             return ''
-        engine = Engine(execute=execute)
+        engine = self.engine(execute)
         with self.assertRaises(IsolationError):
             engine.reconcile({})
         self.assertEqual(calls[0][1]['data'], guard_update(None))
@@ -46,7 +51,7 @@ class PolicyTests(unittest.TestCase):
                 return 'Status: active'
             return ''
         with patch('vpn_app_isolation.networking.engine.discover', return_value=([], [])):
-            Engine(execute=execute).reconcile({})
+            self.engine(execute).reconcile({})
         self.assertTrue(any('unreachable' in x and 'default' in x for x in calls))
         self.assertFalse(any(x[0].endswith('ufw') and 'allow' in x for x in calls))
 
@@ -118,6 +123,7 @@ class NftJSONTests(unittest.TestCase):
 
 
 class FreshRoutingTableTests(unittest.TestCase):
+    engine = PolicyTests.engine
     def test_first_reconciliation_materializes_missing_table_before_flush(self):
         table_exists = False
         flushed = False
@@ -135,7 +141,7 @@ class FreshRoutingTableTests(unittest.TestCase):
                 return 'Status: active'
             return ''
         with patch('vpn_app_isolation.networking.engine.discover',return_value=([],[])):
-            engine = Engine(execute=execute)
+            engine = self.engine(execute)
             engine.reconcile({})
         self.assertTrue(flushed)
         self.assertIsNone(engine.active)

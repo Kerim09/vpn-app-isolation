@@ -79,8 +79,22 @@ def main():
     proc=Path('/proc')/str(pid)
     text=(proc/'status').read_text()
     verdict('actual child UID namespace and capabilities',proc.joinpath('ns/net').stat().st_ino==old_inode and 'Uid:\t1000\t1000\t1000\t1000' in text and 'CapEff:\t0000000000000000' in text and 'CapBnd:\t0000000000000000' in text and 'NoNewPrivs:\t1' in text)
+    override=Path('/etc/systemd/system/vpn-app-isolation.service.d')
+    override.mkdir(parents=True,exist_ok=True)
+    (override/'ci-restart.conf').write_text('[Service]\nRestart=no\n')
+    command(['systemctl','daemon-reload'])
+    daemon_pid=int(command(['systemctl','show','vpn-app-isolation','--property=MainPID','--value']).stdout)
+    os.kill(daemon_pid,signal.SIGSTOP)
+    command(['nft','add','element','inet','vai_guard','physical','{','1','}'])
+    verdict('stop-hook test begins with nonempty guard set','elements' in command(['nft','list','set','inet','vai_guard','physical']).stdout)
     command(['systemctl','kill','--signal=KILL','--kill-whom=main','vpn-app-isolation'])
-    time.sleep(1);verdict('actual daemon SIGKILL restarts and retains child',active('vpn-app-isolation') and proc.exists())
+    for _ in range(40):
+        if 'elements' not in command(['nft','list','set','inet','vai_guard','physical']).stdout:break
+        time.sleep(.1)
+    verdict('real ExecStopPost clears set after SIGKILL without restart','elements' not in command(['nft','list','set','inet','vai_guard','physical']).stdout and proc.exists())
+    (override/'ci-restart.conf').unlink();override.rmdir()
+    command(['systemctl','daemon-reload']);command(['systemctl','restart','vpn-app-isolation'])
+    verdict('actual daemon restart retains child',active('vpn-app-isolation') and proc.exists())
     for service in ['ufw','NetworkManager','vpn-app-isolation']:
         command(['systemctl','restart',service]);verdict('actual service restart: '+service,active(service))
         verdict('guard survives restart: '+service,command(['nft','list','set','inet','vai_guard','physical']).returncode==0)
@@ -131,6 +145,10 @@ if __name__=='__main__':
     try:
         main()
     except BaseException as exc:
+        for debug_command in [['systemctl','list-jobs','--no-pager'],['systemctl','status','dbus','polkit','NetworkManager','vpn-app-isolation','--no-pager'],['journalctl','-b','-n','65','--no-pager']]:
+            try:
+                print(command(debug_command,False,10).stdout,flush=True)
+            except Exception: pass
         CHECKS.append({'name':'lifecycle completion: '+type(exc).__name__+': '+str(exc)[:180],'status':'FAIL'})
     finally:
         Path('/report/result.json').write_text(json.dumps({'type':'booted-private-systemd-container','checks':CHECKS,'limits':['no actual Plasma/MAX/physical interfaces','authorized bus path uses explicit VM-only Polkit rule']},indent=2)+'\n')

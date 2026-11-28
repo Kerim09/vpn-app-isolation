@@ -138,6 +138,10 @@ while True:
                     verdict('repeated removal is idempotent',not restarted.marker.exists())
                     from crash_lab import crash_checks
                     crash_checks(restarted,config,packet,verdict,root)
+                    from uplink_lab import uplink_checks
+                    uplink_checks(restarted,config,verdict)
+                    from ipc_lab import ipc_checks
+                    ipc_checks(restarted,config,verdict,root)
             finally:
                 run(['/usr/bin/umount','/etc/default/ufw'])
                 run(['/usr/bin/umount','/etc/ufw'])

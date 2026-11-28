@@ -101,3 +101,23 @@ def crash_checks(engine: Any, config: dict, packet: Callable[[],bool], verdict: 
     token=json.loads(engine.marker.read_text())['token']
     run(['/usr/sbin/ip','link','set','vai-host','alias','vpn-app-isolation:'+token])
     engine.remove();engine.remove()
+
+    engine.ensure(config)
+    run(['/usr/sbin/ip','netns','add','foreign-recovery'])
+    foreign_inode=Path('/run/netns/foreign-recovery').stat().st_ino
+    run(['/usr/bin/mount','--bind','/run/netns/foreign-recovery','/run/netns/'+NS])
+    rejected=False
+    try: engine.remove()
+    except IsolationError: rejected=True
+    verdict('foreign namespace rebind survives refused cleanup',rejected and Path('/run/netns/'+NS).stat().st_ino==foreign_inode and Path('/run/netns/foreign-recovery').exists())
+    run(['/usr/bin/umount','/run/netns/'+NS]);engine.remove();engine.remove()
+    run(['/usr/sbin/ip','netns','delete','foreign-recovery'])
+    engine.ensure(config)
+    run(['/usr/sbin/ip','rule','add','priority','100','iif','lo','lookup','12345'])
+    rejected=False
+    try: engine.remove()
+    except IsolationError: rejected=True
+    rules=json.loads(run(['/usr/sbin/ip','-j','-4','rule','show']))
+    verdict('foreign policy rule survives refused cleanup',rejected and any(x.get('priority')==100 and x.get('iif')=='lo' for x in rules))
+    run(['/usr/sbin/ip','rule','delete','priority','100','iif','lo','lookup','12345'])
+    engine.remove();engine.remove()

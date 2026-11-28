@@ -62,7 +62,7 @@ jobs:
       - name: Lab dependencies (ephemeral runner only)
         run: |
           sudo apt-get update
-          sudo apt-get install -y iproute2 nftables ufw
+          sudo apt-get install -y iproute2 nftables ufw dbus python3-dbus python3-gi
       - name: Private namespace integration lab
         run: sudo ./scripts/vm-kernel-test.sh --disposable-vm
 

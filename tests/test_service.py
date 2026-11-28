@@ -95,3 +95,4 @@ class ServiceTests(unittest.TestCase):
                         api.Diagnostics(sender=':1.42')
                 service.run.assert_not_called()
                 self.assertEqual(authority.CheckAuthorization.call_args.args[0][0],'system-bus-name')
+                bus.get_object.assert_called_once_with('org.freedesktop.PolicyKit1','/org/freedesktop/PolicyKit1/Authority',follow_name_owner_changes=True)

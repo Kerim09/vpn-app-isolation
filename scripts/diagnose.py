@@ -29,7 +29,7 @@ COMMANDS={
  'polkit':['/usr/bin/systemctl','is-active','polkit.service'],
  'autostart':['/usr/bin/desktop-file-validate','/etc/xdg/autostart/io.github.Kerim09.VpnAppIsolation.desktop'],
  'version':['/usr/bin/dpkg-query','-W','-f=${Version}','vpn-app-isolation'],
- 'status':['/usr/bin/busctl','--system','--json=short','call','io.github.Kerim09.VpnAppIsolation','/io/github/Kerim09/VpnAppIsolation','io.github.Kerim09.VpnAppIsolation','Status'],
+ 'status':['/usr/bin/busctl','--system','--auto-start=no','--json=short','call','io.github.Kerim09.VpnAppIsolation','/io/github/Kerim09/VpnAppIsolation','io.github.Kerim09.VpnAppIsolation','Status'],
 }
 
 

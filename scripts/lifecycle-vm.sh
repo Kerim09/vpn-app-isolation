@@ -19,19 +19,26 @@ systemd-nspawn --quiet --register=no -D "$vai_lab/root" /bin/sh -c 'apt-get upda
 rm "$vai_lab/root/usr/sbin/policy-rc.d"
 cat > "$vai_lab/root/etc/systemd/system/vai-acceptance.service" <<'UNIT'
 [Unit]
-After=dbus.service network.target
+DefaultDependencies=no
+After=multi-user.target
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 -I /opt/source/scripts/installed_lab.py
 TimeoutStartSec=540
-[Install]
-WantedBy=multi-user.target
 UNIT
-mkdir -p "$vai_lab/root/etc/systemd/system/multi-user.target.wants"
-ln -s ../vai-acceptance.service "$vai_lab/root/etc/systemd/system/multi-user.target.wants/vai-acceptance.service"
+cat > "$vai_lab/root/etc/systemd/system/vai-acceptance.timer" <<'TIMER'
+[Timer]
+OnBootSec=3s
+Unit=vai-acceptance.service
+[Install]
+WantedBy=timers.target
+TIMER
+mkdir -p "$vai_lab/root/etc/systemd/system/timers.target.wants"
+ln -s ../vai-acceptance.timer "$vai_lab/root/etc/systemd/system/timers.target.wants/vai-acceptance.timer"
 # --private-network gives CAP_NET_ADMIN only inside the new network namespace.
 # Do not mount the owner's /etc, /run, /var/lib or service sockets into it.
 timeout 600 systemd-nspawn --quiet --boot --register=no --private-network --machine=vai-acceptance -D "$vai_lab/root" --bind-ro="$vai_source:/opt/source" --bind-ro="$vai_source/.local/lifecycle-artifacts:/opt/artifacts" --bind="$vai_lab/report:/report" > "$vai_lab/boot.log" 2>&1 || { tail -50 "$vai_lab/boot.log"; exit 1; }
 [[ -f "$vai_lab/report/result.json" ]] || { tail -60 "$vai_lab/boot.log"; exit 1; }
 cat "$vai_lab/report/result.json"
+if /usr/bin/grep -q '"status": "FAIL"' "$vai_lab/report/result.json"; then tail -100 "$vai_lab/boot.log"; fi
 /usr/bin/python3 -c 'import json,sys; d=json.load(open(sys.argv[1]));sys.exit(0 if d["checks"] and all(c["status"]=="PASS" for c in d["checks"]) else 1)' "$vai_lab/report/result.json"

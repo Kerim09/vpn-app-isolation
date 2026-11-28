@@ -31,7 +31,7 @@ def main() -> None:
     logging.basicConfig(level=load_config()["log_level"])
     DBusGMainLoop(set_as_default=True)
     bus = dbus.SystemBus()
-    authority = dbus.Interface(bus.get_object("org.freedesktop.PolicyKit1", "/org/freedesktop/PolicyKit1/Authority"), "org.freedesktop.PolicyKit1.Authority")
+    authority = dbus.Interface(bus.get_object("org.freedesktop.PolicyKit1", "/org/freedesktop/PolicyKit1/Authority", follow_name_owner_changes=True), "org.freedesktop.PolicyKit1.Authority")
     engine = Engine()
     registry_path = STATE/"applications.json"
     registry = json.loads(registry_path.read_text()) if registry_path.exists() else {"schema": 1, "uid": None, "apps": {}}

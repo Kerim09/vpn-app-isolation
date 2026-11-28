@@ -2,7 +2,9 @@
 
 ## 0.1.2 — unreleased prerelease candidate
 - Journaled, ownership-checked partial creation rollback/retry; idempotent removal, operation locking, durable state and damaged-runtime quarantine.
-- Actual SIGKILL mutation-boundary coverage added to the private Engine/UFW lab (execution pending).
+- PASS: 114 private-kernel/UFW cases with 45 actual SIGKILL boundaries (0ea56d2). Extended uplink/IPC/installed lifecycle recheck pending.
+- Safe local diagnostic reports, staged user-only MAX handover with rollback, protected read-only legacy file backup, launcher backup integrity/mode checks.
+- Rebind Polkit proxy after authority restart; serialize reconciliation with creation/removal and quarantine on scalar/corrupt state.
 
 ## 0.1.1 — 2026-11-28 (experimental prerelease)
 - Published immutable v0.1.1 source/tag 5246abd with .run/DEB/SHA256SUMS; uploaded sizes/digests verified. v0.1.0 assets preserved.

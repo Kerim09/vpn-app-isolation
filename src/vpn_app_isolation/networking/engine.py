@@ -52,7 +52,7 @@ class Engine:
                       and record.get("veth_index") == link["ifindex"]
                       and record.get("boot") == Path("/proc/sys/kernel/random/boot_id").read_text().strip()
                       and record.get("namespace_inode") == Path("/run/netns/vai-direct").stat().st_ino)
-        except (OSError, ValueError):
+        except (OSError, ValueError, AttributeError, TypeError):
             pass
         if tagged or legacy:
             self.run(["/usr/sbin/ip", "link", "set", VETH, "down"])
@@ -180,19 +180,31 @@ class Engine:
 
     def remove(self) -> None:
         with locked(self.state):
-            if not self.marker.exists():
-                self._check_free()
-                return
-            record = json.loads(self.marker.read_text())
-            # Preserve legacy ready evidence until cleanup completes. Modern
-            # removal intent survives retries after individual objects vanish.
-            if record.get("schema") == 2:
-                record["phase"] = "removing"
-                atomic_json(self.marker, record)
-            cleanup(self, record)
-            self.marker.unlink()
+            try:
+                self._remove()
+            except Exception:
+                self.quarantine()
+                raise
+
+    def _remove(self) -> None:
+        if not self.marker.exists():
+            self._check_free()
+            return
+        record = json.loads(self.marker.read_text())
+        # Preserve legacy ready evidence until cleanup completes. Modern
+        # removal intent survives retries after individual objects vanish.
+        if record.get("schema") == 2:
+            record["phase"] = "removing"
+            atomic_json(self.marker, record)
+        cleanup(self, record)
+        self.marker.unlink()
+
 
     def reconcile(self, config: dict[str, Any]) -> None:
+        with locked(self.state):
+            self._reconcile(config)
+
+    def _reconcile(self, config: dict[str, Any]) -> None:
         self.block()
         try:
             # A never-used FIB table does not exist yet: `ip route flush` exits

@@ -1,6 +1,6 @@
 # Security model / модель безопасности
 
-**0.1.1 is an experimental patch candidate; 0.1.0 is the previous prerelease. Mandatory system acceptance is BLOCKED / NOT RUN. Do not replace existing MAX isolation on a working computer yet.**
+**0.1.2 is an experimental prerelease candidate; 0.1.1 is the previous prerelease. Mandatory system acceptance is BLOCKED / NOT RUN. Do not replace existing MAX isolation on a working computer yet.**
 
 ## Protected path
 
@@ -40,3 +40,11 @@ Until private GitHub security reporting is enabled, use GitHub's private vulnera
 ## 0.1.0 correction notice
 
 Code review and failure-injection tests reproduced a false ACTIVE status when the final route probe failed, and missing live ownership validation before launch. The 0.1.1 patch makes these paths fail closed and pins the child namespace. The existing 0.1.0 kernel guard is not claimed to have leaked packets in this test; its diagnostic/launch verification was insufficient. Use the corrected candidate for subsequent VM validation; neither version is certified for the working desktop.
+
+## 0.1.2 recovery and audit changes
+
+Root-only schema-2 intent reserves resources after conflict checks. A random staging namespace is recorded before mutation; its inode is saved before publishing the stable binding. Veth creation uses an unpredictable temporary name, then an explicit alias and rename: actual kernel tests showed that alias on create was not retained. The nft transaction carries the same owner token. These are cooperative root-ownership markers, not credentials against malicious root. Creation, reconciliation and removal share a file lock. Journal replacement fsyncs its parent directory.
+
+Interrupted modern creation is closed and rolled back only after validating boot/tags/inodes, absence of namespace processes, exact reserved rules, route scope and DNS tree. Retry uses observations; missing already-deleted objects are safe. Foreign replacements, duplicates or unexpected files refuse deletion. Legacy ready runtimes retain exact identity support; legacy partial state without proof cannot be adopted. Bad journals/guard structure quarantine a tagged owned veth (legacy requires exact ready identity). ExecStopPost uses the fixed maintenance block helper. Corrupt ownership metadata still requires administrative review; no broad deletion is offered.
+
+Read-only diagnose.py creates local 0600 reports; PASS for a query does not mean isolation passed. Sanitization uses an allowlist. MAX migration scripts never stop or modify legacy networking: they inventory/back up first and require a verified ACTIVE managed process before a user desktop handover. Rollback covers their own recorded user changes, not unrecorded manual root actions. Root backup copies remain private, and global UFW files are never automatically restored over foreign changes.
