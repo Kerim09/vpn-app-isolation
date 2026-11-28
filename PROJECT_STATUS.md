@@ -1,7 +1,7 @@
 # Project status — 2026-11-28
 
 Version: **0.1.0 experimental prerelease; not stable**.
-Stage: implementation 0–7 and all available local/hosted checks complete; mandatory real desktop/hardware/MAX matrix BLOCKED/NOT RUN. Stage 9: public source and passing Actions published; release assets being finalized.
+Stage: implementation 0–7 and all available local/hosted checks complete; mandatory real desktop/hardware/MAX matrix BLOCKED/NOT RUN. Stage 9: public source, passing Actions and v0.1.0 prerelease published; uploaded asset hashes verified against local builds.
 
 ## Completed components
 
@@ -24,13 +24,13 @@ One enrolled UID/shared policy namespace. No per-app namespace/multiple users, m
 
 ## Artifacts and GitHub
 
-Local ignored dist/: VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run, vpn-app-isolation_0.1.0_amd64.deb, SHA256SUMS. Rebuild after final documentation commit before publication. No root installation/update/removal was performed on the working host.
+Local ignored dist/: VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run, vpn-app-isolation_0.1.0_amd64.deb, SHA256SUMS. Published as v0.1.0 assets; SHA256 checked locally and against GitHub asset digests. Provenance: docs/release-evidence.json. No root installation/update/removal was performed on the working host.
 
-Repository: https://github.com/Kerim09/vpn-app-isolation (PUBLIC, MIT, main, existing Kerim09 CLI authorization). Meaningful commits pushed without force/history rewrite. Raw diagnostics, logs, wheels, build and private settings remain ignored. Last verified implementation commit: **e85fb18**; next commit updates release evidence/documentation only.
+Repository: https://github.com/Kerim09/vpn-app-isolation (PUBLIC, MIT, main, existing Kerim09 CLI authorization). Meaningful commits pushed without force/history rewrite. Raw diagnostics, logs, wheels, build and private settings remain ignored. Release/tag and last CI-verified commit: **cd29d1ad2629cac6721e441bfcc2a295551c9f23**, both jobs PASS in run 46121411992. Subsequent main commit records publication evidence only; no release code changed.
 
 ## Next concrete step / continuation
 
-Finalize passing CI/artifacts and publish v0.1.0 **prerelease**. Then provision a disposable Ubuntu 26.04/24.04 Plasma VM and run docs/TESTING.md mandatory matrix before migrating MAX or marking stable.
+Published release: https://github.com/Kerim09/vpn-app-isolation/releases/tag/v0.1.0 (draft=false, prerelease=true, all three assets uploaded and checksummed). Next provision a disposable Ubuntu 26.04/24.04 Plasma VM and run docs/TESTING.md mandatory matrix before migrating MAX or marking stable.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v

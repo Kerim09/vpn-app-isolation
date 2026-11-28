@@ -56,3 +56,7 @@ No failed result was labelled successful. Earlier successful kernel run 46120474
 | Ubuntu 24.04 full desktop/hardware compatibility | NOT RUN; hosted Python/Qt offscreen/packet tests PASS only |
 
 Safe VM procedures and expected evidence are in docs/TESTING.md. No stable-product or actual MAX isolation claim is made.
+
+## Published artifact verification
+
+Release source/tag **cd29d1a**, [Actions run 46121411992](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46121411992): both jobs PASS (same 24 unit/package and 19 synthetic cases). Published [v0.1.0 prerelease](https://github.com/Kerim09/vpn-app-isolation/releases/tag/v0.1.0), draft=false/prerelease=true. All three assets' uploaded sizes and GitHub SHA256 digests match local files. Exact public asset hashes and URLs are in docs/release-evidence.json. Local dist is intentionally ignored. Actual host installation was not performed.

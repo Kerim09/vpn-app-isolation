@@ -13,7 +13,7 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 | 6 P0 | runtime/process/route/guard diagnostics/export; depends 3–5 | Real synthetic kernel inspector + export unit PASS; packet-capture monitoring/real transitions BLOCKED |
 | 7 P1 | install/update/remove/rollback/run/DEB/SHA; depends 6 | Build/protected payload/integrity/dry-run PASS; live lifecycle/rollback NOT RUN |
 | 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | 24 local tests + 19 hosted kernel/UFW/helper cases PASS; mandatory actual-system matrix BLOCKED/NOT RUN |
-| 9 P1 | public main/Actions/release; depends 8 readiness disclosure | Public repo and both CI jobs PASS; experimental v0.1.0 release being finalized |
+| 9 P1 | public main/Actions/release; depends 8 readiness disclosure | PASS for experimental scope: public main, both CI jobs, published v0.1.0 prerelease and verified assets |
 
 ## Remaining work before stable
 
@@ -24,4 +24,4 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 - P1: full install/update/rollback/remove acceptance and reviewed cleanup of retained user preferences/recovery state.
 - P2: verified Flatpak/Snap/AppImage, per-app namespaces, multiple users, stronger IPC/AppArmor enforcement.
 
-Next: finish prerelease publication, then execute mandatory VM matrix. Stable release remains blocked.
+Next: execute mandatory VM matrix on actual Plasma/MAX/physical uplinks. Stable release remains blocked.

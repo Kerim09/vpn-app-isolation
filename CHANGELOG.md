@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — experimental, in development
+## 0.1.0 — 2026-11-28 (experimental prerelease)
 - Read-only host audit and persistent specification/context.
 - No system deployment or migration of existing MAX isolation performed.
 - Added direct-only networking, physical classification, UFW route integration, scoped guard/NAT and terminal policy rules.
@@ -16,3 +16,5 @@
 - Fixed fail-closed diagnostics compatibility with nft JSON iface_index values rendered as names; added regression test after hosted inspector failure.
 - Added opt-in/hosted real-UFW synthetic integration tests with private configuration mounts, covering permission lifecycle and retained guard.
 - Corrected UFW route-rule deletion order after real integration failure; refuse initial adoption of reserved-veth firewall rules.
+
+- Published public source and v0.1.0 prerelease with .run/DEB/SHA256SUMS; uploaded asset hashes and tag commit verified.
