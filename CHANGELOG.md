@@ -13,3 +13,4 @@
 - Corrected synthetic lab ifindex lookup for private netns sysfs visibility and conservative runtime status on UFW/route degradation.
 - Independent hosted CI passed all 10 synthetic kernel/credential/broker checks (d112861); mandatory real UFW/physical/MAX matrix still blocked.
 - Added desktop-user pidfd/SIGTERM restart of observed process trees and Polkit-controlled service boot activation without stopping current protection.
+- Fixed fail-closed diagnostics compatibility with nft JSON iface_index values rendered as names; added regression test after hosted inspector failure.

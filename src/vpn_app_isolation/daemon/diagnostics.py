@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import socket
 from pathlib import Path
 from typing import Any, Callable
 
-from ..common import APP, NFT_TABLE, NS, TABLE, VETH, IsolationError, run
+from ..common import APP, NFT_TABLE, NS, TABLE, VETH, IsolationError, interface_name, run
 from ..networking.engine import Engine
 from .processes import processes
 
@@ -19,6 +20,22 @@ def guard_fingerprint(value: dict[str, Any]) -> str:
             return {k: ({} if k == "counter" else clean(v)) for k, v in obj.items() if k not in {"handle", "elem"}}
         return obj
     return hashlib.sha256(json.dumps(clean(value), sort_keys=True).encode()).hexdigest()
+
+
+def ifindices(values: list[Any], resolve: Callable[[str], int] = socket.if_nametoindex) -> list[int]:
+    """nft JSON may render iface_index set elements as interface names."""
+    result = []
+    for value in values:
+        if type(value) is int:
+            index = value
+        elif isinstance(value, str):
+            index = int(value) if value.isdecimal() else resolve(interface_name(value))
+        else:
+            raise IsolationError("Unsupported nft interface-index representation")
+        if index <= 0:
+            raise IsolationError("Invalid nft interface index")
+        result.append(index)
+    return result
 
 
 def inspect(engine: Engine, uid: int, execute: Callable[..., str] = run) -> dict[str, Any]:
@@ -35,7 +52,7 @@ def inspect(engine: Engine, uid: int, execute: Callable[..., str] = run) -> dict
         checks["forwarding"] = execute(["/usr/sbin/sysctl", "-n", "net.ipv4.ip_forward"]).strip() == "1"
         values = [x["set"].get("elem", []) for x in guard["nftables"] if "set" in x and x["set"].get("name") == "physical"]
         allowed = values[0] if values else []
-        checks["allow_set"] = allowed == ([engine.active.index] if engine.active else [])
+        checks["allow_set"] = ifindices(allowed) == ([engine.active.index] if engine.active else [])
         if engine.active:
             route = json.loads(execute(["/usr/sbin/ip", "-j", "-4", "route", "get", "9.9.9.9", "from", APP, "iif", VETH]))
             checks["route"] = bool(route and route[0].get("dev") == engine.active.name and str(route[0].get("table")) == TABLE)

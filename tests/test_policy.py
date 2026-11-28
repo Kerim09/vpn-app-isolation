@@ -104,3 +104,13 @@ class StrictSchemaTests(unittest.TestCase):
         for value in ['9.9.9.9', {'9.9.9.9':True}, [9], None]:
             with self.assertRaises(IsolationError):
                 public_dns(value)
+
+class NftJSONTests(unittest.TestCase):
+    def test_interface_index_names_resolve_without_widening_allowlist(self):
+        from vpn_app_isolation.daemon.diagnostics import ifindices
+        self.assertEqual(ifindices(['eth0'],resolve=lambda name:7),[7])
+        self.assertEqual(ifindices([7]),[7])
+        self.assertEqual(ifindices(['7']),[7])
+        for values in [[0],[True],[{}],['bad; name']]:
+            with self.assertRaises((IsolationError,OSError)):
+                ifindices(values)
