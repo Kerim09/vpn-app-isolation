@@ -3,7 +3,8 @@
 - PASS: 1000 synthetic status responses and 100 open/close cycles with Qt 6.10.2 offscreen and Python 3.14.4. RSS 80084 to peak 88768 KiB, threads 2 to 1 and descriptors 6 to 5 after exit. Queued work cancelled with a request in flight.
 - PASS: native source Wayland and XWayland probes, five assertions each including real KDE tray registration and close-to-tray.
 - UNCONFIRMED: original SIGSEGV and SIGABRT root causes. The supplied traces and removal of the old cross-thread Qt object lifecycle do not prove causality.
-- NOT RUN: 30-minute timed run, reboot/login, physical links, real VPN/Docker/LXC/Thunderbird coexistence and graphical MAX media or telemetry. Reproduction and upgrade commands are in docs/GUI_STABILITY.md and docs/INSTALL.md.
+- PASS: local timed 30 min 02 s offscreen stress on the stabilization branch before the final modal-loop and packaging fixes, Python 3.14.4 and Qt 6.10.2. 1000 refreshes and 100 close/reopen cycles. RSS 80324 to peak 88828 KiB, threads 2 to 1, descriptors 6 to 5. Zero exit. The final packaged build passed the short 1000/100 stress in CI.
+- NOT RUN: reboot/login, physical links, real VPN/Docker/LXC/Thunderbird coexistence and graphical MAX media or telemetry. Reproduction and upgrade commands are in docs/GUI_STABILITY.md and docs/INSTALL.md.
 
 - PASS: 74 tests with no skips against the exact CI package, installer check and dry-run, all three published asset names, sizes, download hashes and release tag identity. [Release asset evidence](docs/release-evidence-0.2.1.json)
 - PASS: all seven [CI jobs](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46182716825) on 1710c40, including real synthetic kernel testing, Ubuntu 26.04 offline sandbox, clean installed Ubuntu 26.04 userspace with Python 3.14 stress and diagnostics, and upgrades/rollback from 0.1.1, 0.1.2 and 0.2.0 on Ubuntu 24.04.
