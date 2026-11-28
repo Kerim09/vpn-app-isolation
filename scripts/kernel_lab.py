@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Synthetic kernel integration lab. Does NOT certify UFW, physical NM or MAX."""
+"""Synthetic kernel integration lab. Uses private UFW files; does NOT certify physical NM or MAX."""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ def main() -> None:
     root = Path(sys.argv[1]).resolve()
     sys.path.insert(0,str(root/'src'))
     from vpn_app_isolation.common import APP, HOST, NS, TABLE, VETH, run
-    from vpn_app_isolation.firewall.rules import guard_create, guard_update
+    from vpn_app_isolation.firewall.rules import guard_create, guard_update, ufw_permission
     from vpn_app_isolation.networking.discovery import Uplink
     if os.geteuid() != 0 or os.getpid() != 1:
         raise SystemExit('Must run under vm-kernel-test.sh with PID/mount/net isolation')
@@ -101,6 +101,41 @@ except OSError: sys.exit(1)
         # Deliberately select the forbidden interface in owned table. Guard must drop.
         run(['/usr/sbin/ip','route','add','203.0.113.0/24','dev','lab-tun','table',TABLE])
         probe('forbidden egress guard',allowed=False,destination='203.0.113.1')
+        # Real UFW lifecycle, with config copied and bind-mounted privately.
+        # Never let UFW write the runner's original /etc/ufw or /etc/default/ufw.
+        import shutil
+        with tempfile.TemporaryDirectory(prefix='vai-ufw-') as directory:
+            private = Path(directory)
+            shutil.copytree('/etc/ufw',private/'ufw')
+            shutil.copyfile('/etc/default/ufw',private/'defaults')
+            run(['/usr/bin/mount','--bind',str(private/'ufw'),'/etc/ufw'])
+            run(['/usr/bin/mount','--bind',str(private/'defaults'),'/etc/default/ufw'])
+            try:
+                run(['/usr/sbin/ufw','--force','enable'])
+                run(['/usr/sbin/ufw','default','deny','routed'])
+                probe('UFW denies without owned route grant',allowed=False)
+                run(ufw_permission('lab-eth'))
+                run(ufw_permission('lab-eth'))  # Native idempotence.
+                added = run(['/usr/sbin/ufw','show','added'])
+                unique = sum('vpn-app-isolation' in line for line in added.splitlines()) == 1
+                results.append({'name':'UFW owned grant is idempotent','status':'PASS' if unique else 'FAIL'})
+                print(results[-1],flush=True)
+                probe('UFW owned route grant allows direct TCP',allowed=True)
+                run(ufw_permission('lab-eth',delete=True))
+                probe('UFW exact owned grant removal',allowed=False)
+                run(ufw_permission('lab-eth'))
+                before = guard_fingerprint(json.loads(run(['/usr/sbin/nft','-j','list','table','inet','vai_guard'])))
+                run(['/usr/sbin/ufw','reload'])
+                after = guard_fingerprint(json.loads(run(['/usr/sbin/nft','-j','list','table','inet','vai_guard'])))
+                results.append({'name':'UFW reload retains independent guard','status':'PASS' if before==after else 'FAIL'})
+                print(results[-1],flush=True)
+                probe('UFW reload preserves direct TCP',allowed=True)
+                probe('UFW reload cannot allow forbidden VPN',allowed=False,destination='203.0.113.1')
+                run(['/usr/sbin/ufw','--force','disable'])
+                probe('UFW disable cannot allow forbidden VPN',allowed=False,destination='203.0.113.1')
+            finally:
+                run(['/usr/bin/umount','/etc/default/ufw'])
+                run(['/usr/bin/umount','/etc/ufw'])
         run(['/usr/sbin/nft','-f','-'],data=guard_update(None))
         probe('guard revoke blocks TCP',allowed=False)
         probe('guard revoke blocks UDP',allowed=False,udp=True)
@@ -146,7 +181,7 @@ except OSError: pass
         if not isolated:
             print(child.stderr,flush=True)
         broker.close()
-        print(json.dumps({'type':'synthetic-kernel-lab','checks':results,'ufw':'NOT RUN','MAX':'NOT RUN','physical_hardware':'NOT RUN'},indent=2))
+        print(json.dumps({'type':'synthetic-kernel-lab','checks':results,'ufw':'private synthetic topology only','MAX':'NOT RUN','physical_hardware':'NOT RUN'},indent=2))
         if any(item['status']=='FAIL' for item in results):
             raise SystemExit(1)
     finally:
