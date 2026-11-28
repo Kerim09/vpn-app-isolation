@@ -86,3 +86,19 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(guard_fingerprint(a), guard_fingerprint(b))
         b['nftables'][0]['rule']['expr'][-1] = {'accept': None}
         self.assertNotEqual(guard_fingerprint(a), guard_fingerprint(b))
+
+class MenuEnrollmentSafetyTests(unittest.TestCase):
+    def test_menu_override_requires_observed_protected_process(self):
+        from vpn_app_isolation.launchers.desktop import require_verified_process
+        key = 'a'*24
+        status = {'state':'ACTIVE','apps':{key:{'desktop':'/usr/share/applications/max.desktop'}},'app_processes':{key:[]}}
+        with self.assertRaises(IsolationError):
+            require_verified_process(status,key)
+        status['app_processes'][key] = [{'protected':False}]
+        with self.assertRaises(IsolationError):
+            require_verified_process(status,key)
+        status['app_processes'][key] = [{'protected':True}]
+        require_verified_process(status,key)
+        status['state'] = 'BLOCKED'
+        with self.assertRaises(IsolationError):
+            require_verified_process(status,key)

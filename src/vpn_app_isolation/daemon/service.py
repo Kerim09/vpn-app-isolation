@@ -77,7 +77,8 @@ def main() -> None:
             for identifier, process in list(children.items()):
                 if process.poll() is not None:
                     children.pop(identifier)
-        except Exception:
+        except Exception as exc:
+            engine.last_error = str(exc)
             LOG.exception("Reconciliation failed; egress revoked")
             try:
                 engine.block()

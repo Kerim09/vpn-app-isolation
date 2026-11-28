@@ -156,6 +156,7 @@ class Window(QMainWindow):
         self.button(self.t('Добавить', 'Add'), self.add_dialog, row)
         self.button(self.t('Файл…', 'Executable…'), self.manual_add, row)
         self.button(self.t('Запустить', 'Launch'), self.launch_selected, row)
+        self.button(self.t('Включить в меню', 'Enable in menu'), self.enable_selected, row)
         self.button(self.t('Отключить / удалить', 'Disable / remove'), self.remove_selected, row)
         self.button(self.t('Проверить / соединения', 'Check / connections'), self.diagnose, row)
         layout.addLayout(row)
@@ -326,9 +327,8 @@ class Window(QMainWindow):
             return
         def operation() -> Any:
             self.client.call('Register', asdict(app))
-            # User XDG changes happen only after successful privileged enrollment.
-            if app.desktop:
-                Overrides().enable(app)
+            # Enrollment never replaces an existing launcher. Test a managed
+            # process first, then enable the menu override as a separate action.
             return self.client.status()
         self.work(operation, self.received)
 
@@ -339,6 +339,20 @@ class Window(QMainWindow):
         app = Application(hashlib.sha256(name.encode()).hexdigest()[:24],Path(name).name,
             str(Path(name).resolve()),[],{},'','', 'application-x-executable','manual',True,'')
         self.register(app)
+
+    def enable_selected(self) -> None:
+        try:
+            from ..launchers.desktop import require_verified_process
+            identifier = self.selected()
+            def operation() -> Any:
+                status = self.client.status()
+                require_verified_process(status, identifier)
+                app = Application(**status['apps'][identifier])
+                Overrides().enable(app)
+                return status
+            self.work(operation,self.received)
+        except Exception as exc:
+            self.error(str(exc))
 
     def remove_selected(self) -> None:
         try:

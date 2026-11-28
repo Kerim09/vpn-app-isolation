@@ -8,4 +8,6 @@
 - Added native MAX/XDG discovery, field-code launcher and reversible user overrides.
 - Added Qt6 GUI/tray/settings/diagnostics and XDG Autostart.
 - Added .run/DEB build, pinned bundled Qt/licensing, install/update/rollback/removal scripts and Actions.
-- Added 19 local passing tests and explicit blocked system acceptance matrix. No working host networking changed.
+- Added 20 local passing tests and explicit blocked system acceptance matrix. No working host networking changed.
+- Enrollment now preserves existing launchers until a protected process is observed and the user selects menu activation; added negative test.
+- Corrected synthetic lab ifindex lookup for private netns sysfs visibility and conservative runtime status on UFW/route degradation.

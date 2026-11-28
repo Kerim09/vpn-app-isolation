@@ -44,7 +44,7 @@ def main() -> None:
     run(['/usr/sbin/ip','route','add','unreachable','default','table',TABLE,'metric','32767'])
     run(['/usr/sbin/ip','route','add','198.51.100.0/24','dev','lab-eth','table',TABLE])
     run(['/usr/sbin/ip','route','add','default','via','198.51.100.1','dev','lab-eth','table',TABLE,'metric','100'])
-    index = int(Path('/sys/class/net/lab-eth/ifindex').read_text())
+    index = int(json.loads(run(['/usr/sbin/ip','-j','link','show','dev','lab-eth']))[0]['ifindex'])
     up = Uplink('lab-eth',index,'ethernet','198.51.100.2','198.51.100.0/24','198.51.100.1',100)
     server = '''import socket,threading,time
 s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(("0.0.0.0",18080));s.listen()

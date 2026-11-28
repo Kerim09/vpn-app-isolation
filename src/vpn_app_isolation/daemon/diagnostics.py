@@ -45,7 +45,7 @@ def inspect(engine: Engine, uid: int, execute: Callable[..., str] = run) -> dict
         error = str(exc)
     protected = bool(checks.get("guard") and checks.get("policy") and checks.get("allow_set") and checks.get("namespace"))
     active = protected and all(checks.values()) and engine.active is not None
-    return {"service": "running", "state": "ACTIVE" if active else ("BLOCKED" if protected else "ERROR"),
+    return {"service": "running", "state": "ACTIVE" if active else ("BLOCKED" if protected and engine.active is None else "ERROR"),
             "checks": checks, "uplink": engine.active.json() if engine.active else None,
             "error": error, "processes": processes(uid) if uid else [],
             "last_test": "NOT RUN", "system_acceptance": "BLOCKED"}

@@ -132,6 +132,15 @@ def discover(roots: list[Path] | None = None) -> list[Application]:
     return sorted(result, key=lambda app: ("max" not in app.name.lower(), app.name.lower()))
 
 
+def require_verified_process(status: dict[str, Any], identifier: str) -> None:
+    app_id(identifier)
+    values = status.get("app_processes", {}).get(identifier, [])
+    if status.get("state") != "ACTIVE" or not values or not all(p.get("protected") is True for p in values):
+        raise IsolationError("Launch and inspect a protected process first; existing desktop launcher is preserved")
+    if not status.get("apps", {}).get(identifier, {}).get("desktop"):
+        raise IsolationError("Manual executables have no desktop entry to override")
+
+
 class Overrides:
     def __init__(self, data: Path | None = None, state: Path | None = None):
         self.data = data or Path(os.environ.get("XDG_DATA_HOME", str(Path.home()/".local/share"))) / "applications"

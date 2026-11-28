@@ -42,6 +42,8 @@ sudo systemctl status vpn-app-isolation.service
 
 If UFW is inactive or forwarding is 0, the daemon blocks network access. Do not blindly enable forwarding/UFW on an existing remote or VPN-managed host. In a prepared VM an administrator may explicitly configure them following the host's firewall requirements; no script in this project changes these global decisions automatically. A restrictive VPN kill switch can block direct traffic; it is never removed automatically.
 
+Enrollment only adds an application to the registry and preserves its old launcher. First launch and inspect the protected process from the manager, then use **Enable in menu**; the GUI requires observed protected processes and ACTIVE runtime checks before writing an override. This is not a substitute for the full VM acceptance matrix.
+
 GUI discovery prioritizes MAX, preserving the known env `QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu`. Native binary updates at the same path keep the launcher, but changing desktop IDs, copied shortcuts or executable paths requires recheck. Close previously unisolated MAX yourself; launcher refuses identified existing outside instances. Do not disable Electron/QtWebEngine sandbox on launch failures.
 
 ## Update and rollback

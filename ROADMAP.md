@@ -12,7 +12,7 @@ P0 = safety; P1 = usable release; P2 = polish. Implemented code and system accep
 | 5 P1 | Qt GUI/tray/singleton/autostart, RU/EN/theme/settings | 4 | Four pages/offscreen PASS; Plasma tray/login/Wayland/X11 acceptance NOT RUN |
 | 6 P0 | real route/guard/process checks, local journal/connections, safe export | 3–5 | Implemented; allowlist export unit PASS; capture/leak monitoring acceptance BLOCKED |
 | 7 P1 | install/update/remove/rollback, run/DEB/SHA256, dependencies/licenses | 6 | Artifacts built; protected payload/dry-run PASS; live dpkg/rollback/remove NOT RUN |
-| 8 P0 | tests/security review/transition timing/required VM matrix | 1–7 | 19 local tests PASS; read-only source/security review done; mandatory system tests BLOCKED/NOT RUN |
+| 8 P0 | tests/security review/transition timing/required VM matrix | 1–7 | 20 local tests PASS; read-only source/security review done; mandatory system tests BLOCKED/NOT RUN |
 | 9 P1 | sensitive review, main push, Actions, experimental GitHub Release | 8 | IN PROGRESS; only prerelease permitted |
 
 ## Explicit remaining product work

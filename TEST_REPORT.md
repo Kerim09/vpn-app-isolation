@@ -8,7 +8,7 @@ Statuses are PASS / FAIL / BLOCKED / NOT RUN. Configuration/code existence is no
 |---|---|---|
 | Read-only audit | PASS | Ubuntu 26.04, Plasma 6.6.7, NM 1.54.3; links/routes/rules/netns/resolved/process/package listing; raw reports ignored under .local/audit, 0600 |
 | Existing environment preservation | PASS | No host networking, existing namespace, MAX overrides, AmneziaVPN or Click&Paste modifications performed |
-| 19 unit/package tests | PASS | `PYTHONPATH=src python3 -m unittest discover -s tests -v`; validation, field codes, restore, export, failure revocation, command ordering, physical classification, DEB modes |
+| 20 unit/package tests | PASS | `PYTHONPATH=src python3 -m unittest discover -s tests -v`; validation, field codes, restore, export, failure revocation, command ordering, physical classification, DEB modes |
 | Python/shell/XML/desktop checks | PASS | `python3 scripts/check.py`; tracked credential scan included; new files rescanned before publication |
 | GUI offscreen startup | PASS | Four real Qt pages constructed; MAX discovery; unavailable service reported ERROR, not protected; screenshot retained privately |
 | Installer/package build | PASS | dpkg-deb build, exact named .run, SHA256SUMS, archive payload verification; no root installation |
@@ -46,3 +46,5 @@ Local execution: BLOCKED (requires root/unshare/nft permissions); not attempted 
 | Ubuntu 24.04 runtime compatibility | NOT RUN |
 
 Expected evidence and safe VM instructions are in docs/TESTING.md. No stable product or actual MAX isolation claim is made.
+
+Hosted CI checkpoint (run 46120017486): synthetic kernel lab FAIL before packet probes due to inherited sysfs view after netns creation; fix uses `ip -j link` for ifindex. This was a real harness failure, not a successful isolation test. nft check/create and isolated topology setup did complete before failure. Current suite has 20 PASS including guarded menu activation; enrollment no longer replaces existing launchers before a protected process is observed. Follow-up CI pending.

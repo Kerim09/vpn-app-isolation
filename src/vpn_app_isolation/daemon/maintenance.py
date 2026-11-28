@@ -12,6 +12,14 @@ from ..firewall.rules import ufw_permission
 from ..networking.engine import Engine
 
 
+def restore_launchers() -> None:
+    registry_path = STATE/'applications.json'
+    registry = json.loads(registry_path.read_text()) if registry_path.exists() else {}
+    if registry.get('uid'):
+        name = pwd.getpwuid(registry['uid']).pw_name
+        run(['/usr/sbin/runuser','-u',name,'--','/usr/bin/vai-restore'],timeout=30)
+
+
 def remove() -> None:
     if os.geteuid() != 0:
         raise IsolationError("Root package maintenance only")
@@ -28,11 +36,7 @@ def remove() -> None:
             if (Path(f'/sys/class/net/{VETH}/ifindex').read_text().strip() != str(record.get('veth_index'))
                 or Path(f'/run/netns/{NS}').stat().st_ino != record.get('namespace_inode')):
                 raise IsolationError('Owned runtime identity changed; refuse deletion')
-        registry_path = STATE/'applications.json'
-        registry = json.loads(registry_path.read_text()) if registry_path.exists() else {}
-        if registry.get('uid'):
-            name = pwd.getpwuid(registry['uid']).pw_name
-            run(['/usr/sbin/runuser','-u',name,'--','/usr/bin/vai-restore'],timeout=30)
+        restore_launchers()
         for name in record.get('ufw',[]):
             run(ufw_permission(name,delete=True))
         if record.get('boot') == current_boot:
@@ -49,6 +53,8 @@ def remove() -> None:
         if dns.parent.exists():
             dns.parent.rmdir()
         engine.marker.unlink()
+    else:
+        restore_launchers()
 
 
 def main() -> None:
