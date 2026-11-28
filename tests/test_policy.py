@@ -115,3 +115,28 @@ class NftJSONTests(unittest.TestCase):
         for values in [[0],[True],[{}],['bad; name']]:
             with self.assertRaises((IsolationError,OSError)):
                 ifindices(values)
+
+
+class FreshRoutingTableTests(unittest.TestCase):
+    def test_first_reconciliation_materializes_missing_table_before_flush(self):
+        table_exists = False
+        flushed = False
+        def execute(args, **kwargs):
+            nonlocal table_exists,flushed
+            if args[:4] == ['/usr/sbin/ip','route','replace','unreachable']:
+                table_exists = True
+            if args[:3] == ['/usr/sbin/ip','route','flush']:
+                if not table_exists:
+                    raise IsolationError('Missing FIB table')
+                flushed = True
+            if args[0].endswith('sysctl'):
+                return '1'
+            if args[0].endswith('ufw'):
+                return 'Status: active'
+            return ''
+        with patch('vpn_app_isolation.networking.engine.discover',return_value=([],[])):
+            engine = Engine(execute=execute)
+            engine.reconcile({})
+        self.assertTrue(flushed)
+        self.assertIsNone(engine.active)
+        self.assertEqual(engine.last_error,'No verified physical default route')

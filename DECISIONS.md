@@ -35,3 +35,6 @@ Initialize every required health check to false and treat any observation failur
 
 ## ADR-012 — test the Engine itself without touching host configuration
 Earlier lab cases assembled the network using the same primitives but did not execute Engine.ensure/reconcile. A nested private lab now exercises that orchestration against real kernel/UFW operations. The Engine accepts a trusted constructor-only namespace_root for DNS file output in tests; production default remains /etc/netns and no GUI/D-Bus/config field can select a root path. Physical discovery alone is injected because synthetic veth cannot honestly be classified as hardware. This evidence is distinct from complete installed-service acceptance.
+
+## ADR-013 — materialize the owned FIB before flushing it
+Actual fresh-start integration found that `ip rule add ... lookup` does not create an IPv4 FIB table, and flushing an absent table exits 2. Reconciliation now replaces an unreachable default first, then flushes/reinstalls the deny route. Egress guard is already empty throughout; terminal rule 101 prevents main fallback during the flush. This preserves the architecture and fixes first-install availability without weakening fail-closed.

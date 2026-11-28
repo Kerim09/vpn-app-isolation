@@ -108,6 +108,10 @@ class Engine:
     def reconcile(self, config: dict[str, Any]) -> None:
         self.block()
         try:
+            # A never-used FIB table does not exist yet: `ip route flush` exits
+            # 2 instead of creating it. Materialize a deny route first while
+            # the guard is closed; the terminal rule also covers the flush.
+            self.run(["/usr/sbin/ip", "route", "replace", "unreachable", "default", "table", TABLE, "metric", "32767"])
             self.run(["/usr/sbin/ip", "route", "flush", "table", TABLE])
             self.run(["/usr/sbin/ip", "route", "add", "unreachable", "default", "table", TABLE, "metric", "32767"])
             if self.run(["/usr/sbin/sysctl", "-n", "net.ipv4.ip_forward"]).strip() != "1":
