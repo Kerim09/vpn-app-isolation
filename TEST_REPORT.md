@@ -6,7 +6,7 @@
 - **FAIL reproduced before fix:** five of the first six new diagnostic tests returned ACTIVE on failed route query or unverified ownership. The corrected tests pass; this is fault injection, not evidence of a host packet leak.
 - **PASS:** Python/shell/XML/desktop checks (33 Python files), offscreen GUI 0.1.1, installer --check/--dry-run, DEB build and unprivileged Python wheel metadata build 0.1.1.
 - **PASS:** expanded hosted-kernel job in run 46122953589 (69a05b9), including actual namespace rebinding and child refusal.
-- **FAIL:** same run stopped before package build because Python 3.12 rejected too many statically nested context managers in the expanded mocked API test. Python 3.14 local tests passed. Replaced the test patch nest with ExitStack; hosted recheck pending. This is a test compatibility failure, not a passing package job.
+- **FAIL (corrected):** same run stopped before package build because Python 3.12 rejected too many statically nested context managers in the expanded mocked API test. Python 3.14 local tests passed. Replaced the test patch nest with ExitStack; follow-up run 46123399679 at 19b0d43 has both jobs PASS (37 post-build tests and 22 private-kernel cases). This is a test compatibility failure, not a passing package job.
 - **BLOCKED/NOT RUN:** working-host root/network/MAX/physical/Plasma and live package lifecycle acceptance. No working network or existing MAX isolation modified.
 
 The earlier 0.1.0 evidence below is historical and does not certify this new patch. Current artifact tests intentionally ignore old 0.1.0 binaries.
@@ -73,3 +73,7 @@ Safe VM procedures and expected evidence are in docs/TESTING.md. No stable-produ
 ## Published artifact verification
 
 Release source/tag **cd29d1a**, [Actions run 46121411992](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46121411992): both jobs PASS (same 24 unit/package and 19 synthetic cases). Published [v0.1.0 prerelease](https://github.com/Kerim09/vpn-app-isolation/releases/tag/v0.1.0), draft=false/prerelease=true. All three assets' uploaded sizes and GitHub SHA256 digests match local files. Exact public asset hashes and URLs are in docs/release-evidence.json. Local dist is intentionally ignored. Actual host installation was not performed.
+
+## Established-flow / IPv6 lab extension (pending execution)
+
+Added scripts/transition_lab.py under the existing private UFW/mount/net/PID lab. New real tests will cover IPv6 TCP/UDP with exact nft drop-counter increments, preexisting TCP/UDP streams under empty guard/UFW reload/forced virtual egress/UFW disable, recovery through permitted egress and an in-memory AF_PACKET capture on the synthetic VPN. An outside-namespace positive control must both exchange data and appear in that capture before a zero-isolated-payload result can pass. No packets or dumps from the working host are collected. Local status: syntax/source PASS, embedded server/client code compiled without execution; new privileged cases NOT RUN until CI. DNS resolution is still NOT RUN; UDP/53 transport is not resolver evidence.

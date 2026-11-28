@@ -1,12 +1,13 @@
 # Changelog
 
 ## 0.1.1 — unreleased experimental patch
+- Extend private lab with persistent-flow transitions, IPv6 drop counters, a real in-memory VPN capture and outside-namespace positive controls; new results pending.
 - Fixed false ACTIVE when the final route observation failed; incomplete observations now return ERROR.
 - Validate ready ownership, boot ID, live namespace inode and veth ifindex/type before runtime reuse and launch.
 - Pin the trusted namespace inode in the privileged child; reject namespace rebinding before application execution.
 - Revoke egress when the final launch verification fails; keep offline launches only for completely verified, closed environments.
 - Centralize version metadata and verify that current-version DEB contents match current source.
-- Add fault-injection, ownership and child-pin tests plus private-kernel regression cases; hosted kernel job PASS. Fix Python 3.12 test context-manager nesting using ExitStack; full CI recheck pending.
+- Add fault-injection, ownership and child-pin tests plus private-kernel regression cases; hosted kernel job PASS. Fix Python 3.12 test context-manager nesting using ExitStack; full follow-up CI PASS (37 tests, 22 kernel cases).
 
 ## 0.1.0 — 2026-11-28 (experimental prerelease)
 - Read-only host audit and persistent specification/context.

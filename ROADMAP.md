@@ -12,7 +12,7 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 | 5 P1 | GUI/tray/singleton/themes/RU-EN/settings; depends 4 | Real source/bundled offscreen four-page GUI PASS; native Plasma/login NOT RUN |
 | 6 P0 | runtime/process/route/guard diagnostics/export; depends 3–5 | Real synthetic kernel inspector + export unit PASS; packet-capture monitoring/real transitions BLOCKED |
 | 7 P1 | install/update/remove/rollback/run/DEB/SHA; depends 6 | Build/protected payload/integrity/dry-run PASS; live lifecycle/rollback NOT RUN |
-| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | IN PROGRESS: 0.1.1 ownership/probe fixes, 37 local tests PASS; new hosted regressions pending. Prior 0.1.0 19 kernel cases are historical; actual-system matrix BLOCKED/NOT RUN |
+| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | IN PROGRESS: 0.1.1 ownership/probe fixes, 37 local tests PASS; 22 hosted kernel regressions PASS; further IPv6/stream/capture cases pending. Prior 0.1.0 19 kernel cases are historical; actual-system matrix BLOCKED/NOT RUN |
 | 9 P1 | public main/Actions/release; depends 8 readiness disclosure | PASS for experimental scope: public main, both CI jobs, published v0.1.0 prerelease and verified assets |
 
 ## Remaining work before stable
@@ -30,5 +30,6 @@ Next: execute mandatory VM matrix on actual Plasma/MAX/physical uplinks. Stable 
 
 - PASS locally: close incomplete probe results; verify live ready ownership; pin child namespace after entry; refuse/revoke failed launch verification.
 - PASS locally: single version source, current-package source/version checks, corrected diagnostic and API regressions.
-- NOT RUN: expanded hosted namespace-rebind/failure cases; execute after checked push.
+- PASS: hosted namespace-rebind/failure regression cases, run 46123399679 (22 kernel cases, 37 post-build tests).
+- NOT RUN: next extension with actual IPv6 drop counters, persistent streams and synthetic-VPN capture.
 - Next independent work: actual synthetic IPv6/DNS/established-stream transition coverage; hardware/MAX acceptance still requires separate target VM.

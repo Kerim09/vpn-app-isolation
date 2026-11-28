@@ -13,6 +13,7 @@ import time
 def main() -> None:
     root = Path(sys.argv[1]).resolve()
     sys.path.insert(0,str(root/'src'))
+    sys.path.insert(0,str(root/'scripts'))
     from vpn_app_isolation.common import APP, HOST, NS, TABLE, VETH, run
     from vpn_app_isolation.firewall.rules import guard_create, guard_update, ufw_permission
     from vpn_app_isolation.networking.discovery import Uplink
@@ -130,6 +131,8 @@ except OSError: sys.exit(1)
                 results.append({'name':'UFW owned grant is idempotent','status':'PASS' if unique else 'FAIL'})
                 print(results[-1],flush=True)
                 probe('UFW owned route grant allows direct TCP',allowed=True)
+                from transition_lab import run_checks
+                run_checks(up,results)
                 run(ufw_permission('lab-eth',delete=True))
                 probe('UFW exact owned grant removal',allowed=False)
                 run(ufw_permission('lab-eth'))

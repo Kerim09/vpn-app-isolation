@@ -16,3 +16,9 @@
 - Ubuntu Qt package availability: https://packages.ubuntu.com/search?keywords=pyside&searchon=names&suite=all&section=all (24.04 lacks the 26.04 PySide6 distro modules; binary packages bundle pinned upstream wheels instead).
 
 These sources inform the design; none substitutes for project kernel/system acceptance tests.
+
+Additional primary references for the 0.1.1 regression lab:
+- Namespace inode/descriptor identity: https://man7.org/linux/man-pages/man7/namespaces.7.html
+- Actual packet sockets and CAP_NET_RAW scope: https://man7.org/linux/man-pages/man7/packet.7.html
+- IPv6 per-network-namespace sysctls: https://docs.kernel.org/networking/ip-sysctl.html
+- Dynamic version metadata: https://setuptools.pypa.io/en/latest/userguide/pyproject_config.html#dynamic-metadata

@@ -20,15 +20,15 @@ Changed components: networking/identity.py, networking/engine.py, daemon/{diagno
 
 ## Verification and known limits
 
-37 local tests PASS after current build; 33 Python files plus shell/XML/desktop checks PASS; offscreen GUI PASS; install --check/--dry-run PASS; current DEB/.run and Python wheel 0.1.1 build PASS. All privileged/kernel observations in new unit tests are explicitly mocked. Run 46122953589 at 69a05b9: expanded real-kernel job PASS; test/build FAIL on Python 3.12 context-manager nesting in the API test. Changed the test to ExitStack; recheck pending. No root commands or network/launcher modifications on the working host.
+37 local tests PASS after current build; 33 Python files plus shell/XML/desktop checks PASS; offscreen GUI PASS; install --check/--dry-run PASS; current DEB/.run and Python wheel 0.1.1 build PASS. All privileged/kernel observations in new unit tests are explicitly mocked. Run 46122953589: kernel job PASS, test harness nesting FAIL on Python 3.12; fixed via ExitStack. Follow-up **19b0d43**, run 46123399679, both jobs PASS: 37 tests and 22 actual synthetic kernel cases. No root commands or network/launcher modifications on the working host.
 
 Remaining P0: actual system matrix and interrupted-creation recovery. Also incomplete: customized XDG restoration, detached process completeness, full install/update/rollback/remove acceptance, verified Flatpak/Snap/AppImage backends, multi-user/per-app namespaces and mandatory manual-launch enforcement. IPC/compositor/router-VPN boundaries remain documented in SECURITY.md.
 
 ## Git/GitHub and next concrete step
 
-Repository https://github.com/Kerim09/vpn-app-isolation, main. Last fully CI-verified baseline **8e8cf0b**; security milestone **69a05b9** has a passing kernel job and a test-harness compatibility failure corrected in the next commit. Do not overwrite v0.1.0. Publish corrected v0.1.1 only as prerelease after checks, with its own artifacts and evidence.
+Repository https://github.com/Kerim09/vpn-app-isolation, main. Last fully CI-verified patch commit **19b0d430465f5ce5bd9cc34dc2f11032ee16eacb**, both jobs PASS in run 46123399679. The next milestone adds transition_lab.py to the existing private lab, with IPv6 counters, persistent TCP/UDP and packet-capture controls; not yet executed. Do not overwrite v0.1.0. Publish corrected v0.1.1 only as prerelease after checks, with its own artifacts and evidence.
 
-Next: push checked security milestone, inspect expanded CI and fix failures. Then extend missing IPv6, resolver and established-flow transition checks in the independent lab while actual hardware/MAX validation remains blocked. Preserve all existing isolation until mandatory acceptance.
+Next: push and execute the new IPv6/established-flow/capture cases, inspect real results and fix failures. Resolver/NSS evidence and actual hardware/MAX validation remain incomplete. Preserve all existing isolation until mandatory acceptance.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
