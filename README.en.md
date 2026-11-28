@@ -10,7 +10,7 @@ The source implements a namespace/veth engine, dedicated policy table with termi
 
 0.1.2 adds ownership-checked automatic rollback/retry of interrupted creation and idempotent teardown. Modern journals, namespaces, staged/tagged veths and guard tables are tied together; foreign replacements refuse adoption. Damaged journals/guards quarantine owned veths. Unidentifiable legacy partial state still requires review.
 
-154 actual kernel/UFW cases passed, including 46 SIGKILL boundaries, conditional uplink changes, newly created VPN egress, DNS, HTTP/SOCKS and actual D-Bus activation. Hardware/NM classification for virtual uplinks is a fixture. A custom filesystem Unix network relay remains a documented bypass for intentionally malicious same-UID apps. This is not real MAX or physical-device acceptance.
+156 actual kernel/UFW cases passed, including 46 SIGKILL boundaries, conditional uplink changes, newly created VPN egress, DNS, HTTP/SOCKS and actual D-Bus activation. Hardware/NM classification for virtual uplinks is a fixture. A custom filesystem Unix network relay remains a documented bypass for intentionally malicious same-UID apps. This is not real MAX or physical-device acceptance.
 
 The GUI offers Overview, Applications, Settings and Diagnostics. Installed MAX desktop entries are discovered and offered for enrollment. Native/DEB is the first backend. Flatpak/Snap/AppImage are explicitly unsupported. Restart of the observed process tree uses user-owned pidfds; per-app namespaces, multiple enrolled users and mandatory control of manually launched binaries are not implemented.
 
@@ -49,4 +49,4 @@ Source GUI: `PYTHONPATH=src .venv/bin/python -m vpn_app_isolation.gui.main`. The
 
 Read-only diagnostics: `python3 scripts/diagnose.py` saves a private 0600 report without network probes or service restarts. Only `--sanitized` output is suitable for publication. See [installation, acceptance and complete rollback commands](docs/ACCEPTANCE_UBUNTU.md) and [staged MAX handover/backup](docs/MIGRATION_MAX.md). Migration tooling never stops or edits legacy networking.
 
-57 unit/package tests,46 actual installed-system cases and5 native GUI cases each on KDE Wayland and XWayland passed. [Exact CI evidence](docs/ci-evidence-0.1.2.json), [GUI evidence](docs/gui-evidence-0.1.2.json). Explicit migration prepare uses Polkit to enroll the native entry hidden by an old user override; the old launcher stays intact until a verified ACTIVE process permits handover.
+61 unit/package tests,46 actual installed-system cases and5 native GUI cases each on KDE Wayland and XWayland passed. [Exact CI evidence](docs/ci-evidence-0.1.2.json), [GUI evidence](docs/gui-evidence-0.1.2.json). Explicit migration prepare uses Polkit to enroll the native entry hidden by an old user override; the old launcher stays intact until a verified ACTIVE process permits handover.

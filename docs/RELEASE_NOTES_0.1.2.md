@@ -21,8 +21,8 @@
 
 ## Actual validation
 
-- **57 unit/package tests PASS**, exact source/payload/version/permissions/checksums and current package build.
-- **154 actual private-kernel/UFW cases PASS**, including46 actual SIGKILL boundaries, corruption/ownership refusal, real TCP/UDP/DNS/IPv6, established transitions, virtual uplink selection/failover/gateway changes, new unknown VPN egress and a real kernel TUN with positive frame control/counted denial. Hardware/NM classification for virtual physical candidates is explicitly a fixture.
+- **61 unit/package tests PASS**, exact source/payload/version/permissions/checksums and current package build.
+- **156 actual private-kernel/UFW cases PASS**, including46 actual SIGKILL boundaries, corruption/ownership refusal, real TCP/UDP/DNS/IPv6, established transitions, virtual uplink selection/failover/gateway changes, new unknown VPN egress and a real kernel TUN with positive frame control/counted denial. Hardware/NM classification for virtual physical candidates is explicitly a fixture.
 - **46 actual installed-system cases PASS** in a booted private Ubuntu24.04 systemd container on an independent VM: install/upgrade/reinstall/rollback/purge, actual service restarts, inactive Polkit denial and private authorized fixture, other-UID rejection, real child drop, SIGKILL/ExecStopPost, broken-helper fallback, fresh schema2, production resolver/NSS binds, journal recovery, native-entry preparation rollback and foreign-resource preservation.
 - **5 native Wayland +5 xcb/XWayland source GUI cases PASS**, real KDE StatusNotifierWatcher registration/icon/close-to-tray/four pages. No fresh login, independent X11 session, human visual or actual MAX certification inferred.
 

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": "0.1.2",
-  "commit": "75148c987807096161f497cf2f93008bddff3914",
-  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46157258492",
+  "commit": "8ace68f09230484ee6bcb80dd5dbcb192574d7c9",
+  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46159950438",
   "jobs": [
     {
       "name": "synthetic-kernel-lab",
@@ -17,7 +17,7 @@
       "conclusion": "success"
     }
   ],
-  "post_build_tests": 57,
+  "post_build_tests": 61,
   "kernel_cases": [
     {
       "name": "empty allow set blocks TCP",
@@ -633,6 +633,14 @@
     },
     {
       "name": "Engine: masked system D-Bus cannot activate out-of-namespace service",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: remote private aggregate refuses subnet allocation without changing main routes",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: unconfigured engine and stop hook preserve foreign reserved firewall",
       "status": "PASS"
     }
   ],

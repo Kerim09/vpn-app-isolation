@@ -4,10 +4,10 @@ Use PASS / FAIL / BLOCKED / NOT RUN. Query completion, mocked unit effects, actu
 
 ## Verified baseline
 
-[Run 46157258492](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46157258492), **75148c987807096161f497cf2f93008bddff3914**, all three jobs **PASS**. [Sanitized exact cases](docs/ci-evidence-0.1.2.json):
+[Run 46159950438](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46159950438), **8ace68f09230484ee6bcb80dd5dbcb192574d7c9**, all three jobs **PASS**. [Sanitized exact cases](docs/ci-evidence-0.1.2.json):
 
-- **57 post-build unit/package tests PASS**, DEB/.run integrity/source/metadata, shell/XML/desktop checks and offscreen GUI. Local current-version build also passed 57 tests without skips. Privileged operations in ordinary tests are mocked; no local root mutations.
-- **154 actual private-kernel/UFW cases PASS**, including **46 actual SIGKILL** boundaries in ensure/reconcile/remove workers. Parent invokes the fixed stop hook and checks real closure/recovery/direct packets/idempotent removal. Separate installed-service tests kill the actual daemon.
+- **61 post-build unit/package tests PASS**, DEB/.run integrity/source/metadata, shell/XML/desktop checks and offscreen GUI. Local current-version build also passed 61 tests without skips. Privileged operations in ordinary tests are mocked; no local root mutations.
+- **156 actual private-kernel/UFW cases PASS**, including **46 actual SIGKILL** boundaries in ensure/reconcile/remove workers. Parent invokes the fixed stop hook and checks real closure/recovery/direct packets/idempotent removal. Separate installed-service tests kill the actual daemon.
 - Actual kernel cases cover IPv4/IPv6/DNS/NSS/TCP/UDP, established flows, UFW lifecycle, no-main fallback, actual veth/namespace/rule ownership failures, corrupted guard/journal quarantine, synthetic Ethernet/Wi-Fi transitions, newly created unknown virtual egress with DROP counter, HTTP/SOCKS TCP denial, known Unix brokers and real D-Bus activation. Hardware/NM classification alone is a fixture; packet/kernel/UFW operations are real.
 - **46 actual booted-systemd-container cases PASS**: previous install/current upgrade/reinstall/rollback/purge; production inactive Polkit denial, explicit VM-only authorized branch and other-UID refusal; dropped UID/capabilities; kernel stop fallback with broken Python helper; ExecStopPost after SIGKILL with Restart disabled and a nonempty set; real UFW/NM/daemon restarts, inactive UFW; GUI singleton/root refusal, XDG entry, private diagnostics/root backup and foreign rules preserved. No native active-session admin-agent proof is inferred from fixture authorization.
 
@@ -19,7 +19,7 @@ Use PASS / FAIL / BLOCKED / NOT RUN. Query completion, mocked unit effects, actu
 
 **PASS:** actual newly born kernel TUN with outside positive frame control, isolated forced route, increasing DROP counter and zero isolated frame; installed fresh schema-2 runtime after purge, production DNS/NSS binds read by dropped-UID dd processes, refusal of teardown while a child remains, installed daemon recovery from an owned interrupted journal and modern purge. The installed recovery test explicitly injects pre-ready metadata into real owned resources; the separate46 worker cases use actual SIGKILL. **PASS:** real authorized preparation of a native system entry hidden by an old user override, blocked offline handover, idempotent registration rollback, preservation of the old launcher and foreign firewall. These are private fixtures, not actual MAX.
 
-Local final exact-artifact build passed57 tests/no skips;47 Python/source checks pass. Extra options and malformed DEB controls are refused. Native GUI evidence remains5+5 actual cases. New diagnostic service properties use explicit --auto-start=no, never starting inactive services; raw resolver/NSS content is omitted from sanitized export.
+Local final exact-artifact build passed61 tests/no skips;47 Python/source checks pass. Extra options and malformed DEB controls are refused. Native GUI evidence remains5+5 actual cases. New diagnostic service properties use explicit --auto-start=no, never starting inactive services; raw resolver/NSS content is omitted from sanitized export.
 
 ## Failures found and corrected
 
@@ -31,6 +31,7 @@ Local final exact-artifact build passed57 tests/no skips;47 Python/source checks
 | Missing clean GUI shared libs | Run 46154446542 passed23 installed cases, then GUI failed. Canonical Qt library dependencies/preload, real DEB dependency checks and GUI logs; c77d877 full34 PASS. |
 | Teardown restored launcher before live-process check | Review found ordering regression. Validate and close first; only then restore launchers/delete. Unit negative/order tests pass. |
 | Corrupt installer DEB control returned success | Reproduced FAIL: process substitution hid dpkg-deb error, empty dependency loop returned0. Explicit metadata-status/nonempty validation; regression PASS. Extra options also refused. |
+| Foreign reserved-name firewall on unconfigured stop | Review found unconditional set flush. Require table nonce or legacy identity/fingerprint; exact owned-link fallback, actual kernel preservation negative PASS. |
 | Native SNI probe API / PID namespace | Harness initially used missing dbus helper and compared host bus PID to sandbox PID. Use explicit core method and same-bus credentials; final actual native cases PASS. |
 
 ## Demonstrated security boundary
@@ -52,8 +53,4 @@ Reproduce with scripts/check.py, scripts/build.py, ordinary unittest, installer 
 
 Historical immutable prerelease evidence: docs/ci-evidence-0.1.1.json / docs/release-evidence-0.1.1.json and docs/ci-evidence.json / docs/release-evidence.json. No current stable or actual MAX-isolation claim is made.
 
-Final local review checkpoint:59 exact-artifact tests PASS/no skips,47 Python/source checks PASS. Added actual FIFO descriptor negative (bounded two-second subprocess), explicit remote private aggregate/split-default unit cases, and a real-kernel no-main-route-change conflict case awaiting hosted execution. Previous CI57/154/46 is historical until that final recheck.
-
-Ownership-before-revoke review found that an unconfigured stop could flush a foreign reserved-name set. Fixed engine/shell ownership checks; added a unit negative and actual private-kernel stop case. Initial ordinary test run correctly rejected the stale package/source mismatch; rebuild is required before the final package regression. No host firewall changes were performed.
-
-Actual local multiarch installer --check: initial FAIL with amd64+i386 libraries (concatenated installedinstalled); corrected architecture/newline-aware query now PASS/exit0. Five mocked metadata variants verify target/all acceptance and i386-only/config-files refusal. This is installer observation, not system isolation acceptance.
+Final review PASS: bounded FIFO descriptor refusal; private aggregate/split-default route tests and actual no-main-route-change refusal; engine and fixed stop-hook preserve a foreign reserved-name firewall. Actual local multiarch --check initially reported false missing libraries (concatenated installed statuses); corrected architecture/newline-aware query returns0 and five fixture variants reject i386-only/config-files. All 61 exact-artifact tests pass without skips. Stale artifact/source mismatches correctly failed before rebuilding; they are not acceptance failures after rebuild.
