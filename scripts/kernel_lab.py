@@ -81,12 +81,13 @@ except OSError: sys.exit(1)
         # this private topology deliberately does not touch /etc/ufw.
         import tempfile
         from vpn_app_isolation.networking.engine import Engine
+        from vpn_app_isolation.networking.identity import runtime_identity
         from vpn_app_isolation.daemon.diagnostics import guard_fingerprint, inspect
         with tempfile.TemporaryDirectory(prefix='vai-inspector-') as state:
             engine = Engine(Path(state))
             engine.active = up
             guard = json.loads(run(['/usr/sbin/nft','-j','list','table','inet','vai_guard']))
-            engine.marker.write_text(json.dumps({'guard_fingerprint':guard_fingerprint(guard)}))
+            engine.marker.write_text(json.dumps({'schema':1,'phase':'ready','guard_fingerprint':guard_fingerprint(guard),**runtime_identity()}))
             def inspector_execute(args,**kwargs):
                 if args == ['/usr/sbin/ufw','status']:
                     return 'Status: active'  # Explicit simulation boundary.
@@ -97,6 +98,14 @@ except OSError: sys.exit(1)
             print(results[-1],flush=True)
             if not verified:
                 print({'checks':health['checks'],'error':health['error']},flush=True)
+            from vpn_app_isolation.common import IsolationError
+            def failed_route(args,**kwargs):
+                if 'route' in args and 'get' in args:
+                    raise IsolationError('Injected route inspection failure')
+                return inspector_execute(args,**kwargs)
+            failed = inspect(engine,0,execute=failed_route)
+            results.append({'name':'failed final route query reports ERROR','status':'PASS' if failed['state']=='ERROR' and not failed['checks']['route'] else 'FAIL'})
+            print(results[-1],flush=True)
         probe('unknown VPN destination through allowed physical route has no server',allowed=False,destination='203.0.113.1')
         # Deliberately select the forbidden interface in owned table. Guard must drop.
         run(['/usr/sbin/ip','route','add','203.0.113.0/24','dev','lab-tun','table',TABLE])
@@ -172,7 +181,8 @@ try:
  s.connect("/run/dbus/system_bus_socket");sys.exit(1)
 except OSError: pass
 '''
-        arguments = [str(user.pw_uid),*expected_prefix(user.pw_uid,user.pw_gid),'/usr/bin/python3','-I','-c',probe_code]
+        expected_inode = Path('/run/netns/'+NS).stat().st_ino
+        arguments = [str(user.pw_uid),f'--namespace-inode={expected_inode}',*expected_prefix(user.pw_uid,user.pw_gid),'/usr/bin/python3','-I','-c',probe_code]
         enter_code = 'import sys;sys.path.insert(0,'+repr(str(root/'src'))+');sys.argv=["vai-enter",*'+repr(arguments)+'];from vpn_app_isolation.daemon.enter import main;main()'
         child = subprocess.run(['/usr/sbin/ip','netns','exec',NS,'/usr/bin/python3','-I','-c',enter_code],capture_output=True,text=True)
         isolated = child.returncode == 0 and stat.S_ISSOCK(Path('/run/dbus/system_bus_socket').stat().st_mode)
@@ -181,6 +191,20 @@ except OSError: pass
         if not isolated:
             print(child.stderr,flush=True)
         broker.close()
+        # Rebind only the lab's named namespace to a different namespace. The
+        # child must reject the stale verified inode before any application exec.
+        run(['/usr/sbin/ip','netns','add','lab-replacement'])
+        run(['/usr/bin/mount','--bind','/run/netns/lab-replacement','/run/netns/'+NS])
+        try:
+            wrong = subprocess.run(['/usr/sbin/ip','netns','exec',NS,'/usr/bin/python3','-I','-c',enter_code],capture_output=True,text=True)
+            denied = wrong.returncode != 0 and 'Namespace identity changed' in wrong.stderr
+            results.append({'name':'rebound namespace rejected by privileged child','status':'PASS' if denied else 'FAIL'})
+            print(results[-1],flush=True)
+        finally:
+            run(['/usr/bin/umount','/run/netns/'+NS])
+        restored = Path('/run/netns/'+NS).stat().st_ino == expected_inode
+        results.append({'name':'original namespace binding restored after race test','status':'PASS' if restored else 'FAIL'})
+        print(results[-1],flush=True)
         print(json.dumps({'type':'synthetic-kernel-lab','checks':results,'ufw':'private synthetic topology only','MAX':'NOT RUN','physical_hardware':'NOT RUN'},indent=2))
         if any(item['status']=='FAIL' for item in results):
             raise SystemExit(1)

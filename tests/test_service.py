@@ -33,6 +33,7 @@ class ServiceTests(unittest.TestCase):
         fake_engine = Mock()
         fake_engine.last_error = None
         fake_engine.marker.exists.return_value = False
+        fake_engine.marker.read_text.return_value = '{"namespace_inode":99}'
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             with (patch.object(service,'STATE',root),
@@ -76,4 +77,11 @@ class ServiceTests(unittest.TestCase):
                 api.SetServiceAutostart(False,sender=':1.42')
                 service.run.assert_called_with(['/usr/bin/systemctl','disable','vpn-app-isolation.service'])
                 self.assertEqual(mocked_launch.call_args.args[1],1000)
+                self.assertEqual(mocked_launch.call_args.kwargs['namespace_inode'],99)
+                mocked_launch.reset_mock()
+                with self.assertLogs(service.LOG,level='ERROR'), patch.object(service,'inspect',return_value={'state':'ERROR'}):
+                    with self.assertRaises(dbus.DBusException):
+                        api.Launch(json.dumps({'id':app.id,'files':[],'session':{}}),sender=':1.42')
+                mocked_launch.assert_not_called()
+                fake_engine.block.assert_called()
                 self.assertEqual(authority.CheckAuthorization.call_args.args[0][0],'system-bus-name')

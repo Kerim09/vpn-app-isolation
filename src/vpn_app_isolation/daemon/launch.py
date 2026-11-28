@@ -46,10 +46,12 @@ def validate_app(value: dict[str, Any], uid: int) -> dict[str, Any]:
     return value
 
 
-def launch_command(app: dict[str, Any], uid: int, extra: list[str], session: dict[str, str]) -> tuple[list[str], dict[str, str]]:
+def launch_command(app: dict[str, Any], uid: int, extra: list[str], session: dict[str, str], *, namespace_inode: int) -> tuple[list[str], dict[str, str]]:
     user = pwd.getpwuid(uid)
     if uid < 1000 or uid == 65534:
         raise IsolationError("Only regular desktop users may launch")
+    if type(namespace_inode) is not int or namespace_inode <= 0:
+        raise IsolationError("Verified namespace identity is required")
     if len(extra) > 128 or any(not isinstance(x, str) or len(x) > 8192 or "\x00" in x or "--no-sandbox" in x or "--disable-setuid-sandbox" in x for x in extra):
         raise IsolationError("Invalid file/URL arguments")
     if not isinstance(session, dict) or any(k not in SAFE_SESSION for k in session):
@@ -68,6 +70,7 @@ def launch_command(app: dict[str, Any], uid: int, extra: list[str], session: dic
            "NO_PROXY": "*", "no_proxy": "*", **session, **app["environment"]}
     args = expand(app["arguments"], extra, name=app["name"], icon=app["icon"], desktop=app["desktop"])
     command = ["/usr/sbin/ip", "netns", "exec", NS, "/usr/bin/vai-enter", str(uid),
+               f"--namespace-inode={namespace_inode}",
                f"--reuid={uid}", f"--regid={user.pw_gid}", "--clear-groups",
                "--bounding-set=-all", "--inh-caps=-all", "--ambient-caps=-all",
                "--no-new-privs", "/usr/bin/env", "-i",
@@ -75,10 +78,10 @@ def launch_command(app: dict[str, Any], uid: int, extra: list[str], session: dic
     return command, env
 
 
-def launch(app: dict[str, Any], uid: int, extra: list[str], session: dict[str, str]) -> subprocess.Popen[bytes]:
+def launch(app: dict[str, Any], uid: int, extra: list[str], session: dict[str, str], *, namespace_inode: int) -> subprocess.Popen[bytes]:
     if any(not p["protected"] for p in processes(uid, app["executable"])):
         raise IsolationError("Existing unisolated instance detected; close it manually before launching")
-    command, _ = launch_command(app, uid, extra, session)
+    command, _ = launch_command(app, uid, extra, session, namespace_inode=namespace_inode)
     # Initial privileged helpers receive only trusted environment. Session values
     # appear as argv to env AFTER permanent privilege drop, never in the root loader.
     return subprocess.Popen(command, env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"},

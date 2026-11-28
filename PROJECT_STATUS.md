@@ -1,42 +1,39 @@
-# Project status — 2026-11-28
+# Project status — 2026-11-28 continuation
 
-Version: **0.1.0 experimental prerelease; not stable**.
-Stage: implementation 0–7 and all available local/hosted checks complete; mandatory real desktop/hardware/MAX matrix BLOCKED/NOT RUN. Stage 9: public source, passing Actions and v0.1.0 prerelease published; uploaded asset hashes verified against local builds.
+Version: **0.1.1 experimental patch candidate**, not stable. Published prior version: v0.1.0; its tag/assets remain unchanged.
+Current stage: **8 — security hardening and expanded system validation**. Architecture and components from stages 0–7 are retained. Actual Plasma/physical/VPN/MAX acceptance remains BLOCKED/NOT RUN.
 
-## Completed components
+## Context and actual baseline
 
-Typed Python package under src/vpn_app_isolation: namespace/veth engine, table 42760 and terminal unreachable routing, positive NM/sysfs uplink selection, scoped UFW route grants, retained nft guard/NAT, isolated IPv6 blocking, DNS/NSS, NM Dispatcher, systemd, sender-bound D-Bus/Polkit, permanent user/capability drop, known broker masks, XDG/MAX discovery, field-code launcher, guarded reversible overrides, desktop-user pidfd restart, Qt GUI/tray/settings/autostart, real runtime/process diagnostics and safe status-only export. Packaging: install/update/remove/rollback scripts, .run/DEB/SHA256, exact Qt wheel lock and third-party notices. Persistent docs and CI are present.
+Restored AGENTS, full specification, status/roadmap/decisions/changelog/test report/security/readmes and corresponding source/docs. Initial Git main was clean at **8e8cf0bf41a5bff607a12543dfa4ba899b728e3b**, matching origin. GitHub CLI owner Kerim09; public repo and v0.1.0 prerelease exist. Baseline run https://github.com/Kerim09/vpn-app-isolation/actions/runs/46121782221 PASS. Earlier 24 unit/package and 19 synthetic kernel/UFW/helper cases are historical evidence. Corrected stale changelog count and now separate new patch results from old release evidence.
 
-Enrollment preserves the old desktop launcher. Menu activation requires observed protected processes and ACTIVE runtime checks. No existing MAX installation, launcher, isolation, VPN, Click&Paste or working host network configuration was changed during development.
+## Completed this milestone
 
-## Verification
+- Reproduced false ACTIVE on final route probe failure and missing namespace/veth/boot/ready ownership verification (five failing regression cases before fix).
+- Initialize all required checks false; any observation error returns ERROR, including offline checks. ACTIVE requires complete checks and the selected gateway.
+- Verify live namespace inode/veth ifindex+kind/boot against ready state before reuse/launch; child compares trusted pinned inode after entry, before any user execution.
+- Final launch verification failure revokes egress and refuses launch. Verified empty guard can still launch offline.
+- One VERSION source for runtime/setuptools/DEB/.run/installer. Current artifact tests check version, root permissions and packaged source equality, so old binaries cannot count as patch verification.
+- Expanded safe private kernel lab for route-fault and real namespace-rebind regression; hosted execution pending.
 
-- **24 local tests PASS**, 30 Python files plus shell/XML/desktop/credential checks PASS.
-- Real four-page offscreen GUI PASS; bundled Qt from staged DEB imports and renders all four pages on Ubuntu 26.04. Missing service is shown as ERROR.
-- `.run`/DEB build, root ownership/0644–0755/no-setuid archive checks, checksum verification and read-only installer modes PASS.
-- **CI commit e85fb18f8b068119c92722955a75924471c6a2d7 verified PASS**, both jobs: https://github.com/Kerim09/vpn-app-isolation/actions/runs/46121184071.
-- **19 real synthetic kernel/UFW/helper checks PASS** on independent Ubuntu 24.04 hosted VM: TCP/UDP, wrong egress/revocation/no-fallback, actual UFW grant/add/delete/idempotence/reload/disable, runtime JSON inspector, permanent credentials/capabilities and private broker mask. Exact sanitized evidence: docs/ci-evidence.json.
-- Root execution/netlink inspection on owner's working host remains BLOCKED and was not bypassed. Real MAX/physical links/native Plasma/real VPN transitions/packet capture/reboot/suspend/install rollback acceptance remain BLOCKED/NOT RUN. See TEST_REPORT.md.
+Changed components: networking/identity.py, networking/engine.py, daemon/{diagnostics,service,launch,enter}, runtime/GUI version, builder/installer/CI, security and packaging tests, persistent documentation.
 
-## Known limitations / unfinished product work
+## Verification and known limits
 
-One enrolled UID/shared policy namespace. No per-app namespace/multiple users, mandatory manual-binary enforcement, dedicated Flatpak/Snap/AppImage backend or automatic interrupted-creation repair. Process restart covers the observed tree, uses SIGTERM only and refuses identity changes; detached helpers may require manual close. Custom IPC/compositor/router-VPN boundaries remain. Removal retains private recovery state/preferences, and customized user XDG paths may need manual restoration. Real host UFW/VPN kill-switch/rp_filter compatibility requires the VM matrix.
+37 local tests PASS after current build; 33 Python files plus shell/XML/desktop checks PASS; offscreen GUI PASS; install --check/--dry-run PASS; current DEB/.run and Python wheel 0.1.1 build PASS. All privileged/kernel observations in new unit tests are explicitly mocked. Expanded real-kernel tests NOT RUN until CI completes. No root commands or network/launcher modifications on the working host.
 
-## Artifacts and GitHub
+Remaining P0: actual system matrix and interrupted-creation recovery. Also incomplete: customized XDG restoration, detached process completeness, full install/update/rollback/remove acceptance, verified Flatpak/Snap/AppImage backends, multi-user/per-app namespaces and mandatory manual-launch enforcement. IPC/compositor/router-VPN boundaries remain documented in SECURITY.md.
 
-Local ignored dist/: VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run, vpn-app-isolation_0.1.0_amd64.deb, SHA256SUMS. Published as v0.1.0 assets; SHA256 checked locally and against GitHub asset digests. Provenance: docs/release-evidence.json. No root installation/update/removal was performed on the working host.
+## Git/GitHub and next concrete step
 
-Repository: https://github.com/Kerim09/vpn-app-isolation (PUBLIC, MIT, main, existing Kerim09 CLI authorization). Meaningful commits pushed without force/history rewrite. Raw diagnostics, logs, wheels, build and private settings remain ignored. Release/tag and last CI-verified commit: **cd29d1ad2629cac6721e441bfcc2a295551c9f23**, both jobs PASS in run 46121411992. Subsequent main commit records publication evidence only; no release code changed.
+Repository https://github.com/Kerim09/vpn-app-isolation, main. Last CI-verified baseline **8e8cf0b**; current security milestone local checks PASS, commit/push and hosted recheck next. Do not overwrite v0.1.0. Publish corrected v0.1.1 only as prerelease after checks, with its own artifacts and evidence.
 
-## Next concrete step / continuation
-
-Published release: https://github.com/Kerim09/vpn-app-isolation/releases/tag/v0.1.0 (draft=false, prerelease=true, all three assets uploaded and checksummed). Next provision a disposable Ubuntu 26.04/24.04 Plasma VM and run docs/TESTING.md mandatory matrix before migrating MAX or marking stable.
+Next: push checked security milestone, inspect expanded CI and fix failures. Then extend missing IPv6, resolver and established-flow transition checks in the independent lab while actual hardware/MAX validation remains blocked. Preserve all existing isolation until mandatory acceptance.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 python3 scripts/check.py
-.venv/bin/python scripts/fetch-wheels.py
 python3 scripts/build.py
-# Disposable VM only:
+# Disposable VM only, reviewed opt-in script:
 sudo ./scripts/vm-kernel-test.sh --disposable-vm
 ```

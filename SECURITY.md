@@ -1,6 +1,6 @@
 # Security model / модель безопасности
 
-**0.1.0 is an experimental prerelease. Mandatory system acceptance is BLOCKED / NOT RUN. Do not replace existing MAX isolation on a working computer yet.**
+**0.1.1 is an experimental patch candidate; 0.1.0 is the previous prerelease. Mandatory system acceptance is BLOCKED / NOT RUN. Do not replace existing MAX isolation on a working computer yet.**
 
 ## Protected path
 
@@ -8,14 +8,15 @@ An enrolled native application launched through `vai-launch` enters `vai-direct`
 
 The guard is installed empty before the veth is enabled. Reconciliation empties the allow set before changing routes and populates it last. It remains in kernel when GUI exits, daemon stops, UFW reloads or disables. Daemon stop/crash also invokes a fixed ExecStopPost revocation script. No daemon cleanup removes live protection. A stopped daemon requires service start to reenable direct connectivity. Other applications' defaults/rules remain unchanged. IPv4 forwarding is a global prerequisite; it is never enabled silently.
 
-The daemon compares real guard structure, policy, UFW, forwarding, namespace and a forwarded route lookup. Process checks use `/proc/*/ns/net`, not a saved enabled flag. ACTIVE means runtime structure checks passed; it is not a packet-capture certification. The mandatory test result remains NOT RUN until separately recorded.
+The daemon requires a complete observation set: real guard structure, policy, UFW, forwarding, a ready ownership record matching boot ID/live namespace inode/live veth index and type, and a forwarded route/gateway lookup. Any probe error returns ERROR, never ACTIVE from partial results. Process checks use `/proc/*/ns/net`, not a saved enabled flag. ACTIVE means runtime structure checks passed; it is not a packet-capture certification. The mandatory test result remains NOT RUN until separately recorded.
 
 ## Trust boundary
 
 - GUI and XDG override operations run as the logged-in user.
 - Root system service is installed under root-owned, non-group/world-writable `/usr/lib/vpn-app-isolation` and `/usr/bin` with isolated Python import (`-I`). No user-site/PYTHONPATH imports. Fixed absolute tool paths, closed inherited FDs, sanitized privileged environment; no shell command execution.
-- System bus methods: Status, Register, Remove, Configure, SetServiceAutostart, Launch, Diagnostics. No generic Execute or caller-chosen root output paths. Administrative mutations require Polkit `auth_admin_keep`, a unique bus sender and enrolled UID match. Launch/diagnostics require a separate active-session Polkit action and the same UID. First enrollment requires an administrator. 0.1.0 supports one user/policy group.
+- System bus methods: Status, Register, Remove, Configure, SetServiceAutostart, Launch, Diagnostics. No generic Execute or caller-chosen root output paths. Administrative mutations require Polkit `auth_admin_keep`, a unique bus sender and enrolled UID match. Launch/diagnostics require a separate active-session Polkit action and the same UID. First enrollment requires an administrator. 0.1.x supports one user/policy group.
 - The child creates private mounts and masks known system/session D-Bus, systemd-resolved, nscd and accessibility broker sockets. Per-netns nsswitch uses `files dns`; per-netns resolv.conf contains only validated public IPv4 DNS. NSS-resolve cannot silently hand DNS to the host broker through a known socket.
+- The root child receives an expected namespace inode from the verified root-owned record, never from D-Bus launch payload. After entering the named namespace it compares its actual `/proc/self/ns/net` inode; a rebind aborts before app execution. This is a cooperative configuration safeguard, not a defense against a malicious root administrator.
 - `setpriv` permanently drops real/effective UID/GID, supplementary groups, bounding/inheritable/ambient capabilities and sets no_new_privs BEFORE executing the user's executable. It never receives user loader/proxy variables in its root environment. No setuid executable or sudoers rule is installed.
 - No `--no-sandbox` / `--disable-setuid-sandbox` is added or accepted. Electron/Chromium may require a functioning user-namespace sandbox and a suitable Ubuntu AppArmor profile. If unsupported, launch fails; never disable its sandbox to work around this.
 
@@ -34,3 +35,7 @@ Two-second discovery/health polling plus NM-triggered restart handles topology c
 ## Reporting vulnerabilities
 
 Until private GitHub security reporting is enabled, use GitHub's private vulnerability reporting UI if available. Do not post secrets, private routes, raw journals or packet captures in public issues. Public issues should contain only sanitized status exports and a minimal reproduction using documentation/test networks. Never send tokens in chat. No response-time guarantee is made for this experimental project.
+
+## 0.1.0 correction notice
+
+Code review and failure-injection tests reproduced a false ACTIVE status when the final route probe failed, and missing live ownership validation before launch. The 0.1.1 patch makes these paths fail closed and pins the child namespace. The existing 0.1.0 kernel guard is not claimed to have leaked packets in this test; its diagnostic/launch verification was insufficient. Use the corrected candidate for subsequent VM validation; neither version is certified for the working desktop.

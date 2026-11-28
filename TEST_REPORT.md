@@ -1,4 +1,16 @@
-# Test report — 0.1.0 experimental
+# Test report — 0.1.1 candidate
+
+## Current continuation milestone
+
+- **PASS:** 37 local tests after building the current-version DEB/.run. New negative cases cover final route probe failure, incomplete marker, wrong boot, replaced namespace/veth, failed offline identity observation, privileged child inode pin, D-Bus refusal/revocation and current-version artifact metadata/source bytes.
+- **FAIL reproduced before fix:** five of the first six new diagnostic tests returned ACTIVE on failed route query or unverified ownership. The corrected tests pass; this is fault injection, not evidence of a host packet leak.
+- **PASS:** Python/shell/XML/desktop checks (33 Python files), offscreen GUI 0.1.1, installer --check/--dry-run, DEB build and unprivileged Python wheel metadata build 0.1.1.
+- **NOT RUN:** expanded hosted-kernel cases for the corrected inspector, failed route observation, real namespace rebinding and child refusal. CI will run after checked push.
+- **BLOCKED/NOT RUN:** working-host root/network/MAX/physical/Plasma and live package lifecycle acceptance. No working network or existing MAX isolation modified.
+
+The earlier 0.1.0 evidence below is historical and does not certify this new patch. Current artifact tests intentionally ignore old 0.1.0 binaries.
+
+# Historical 0.1.0 evidence
 
 **24 local tests and 19 hosted synthetic kernel/UFW/helper cases PASS. Mandatory real desktop/hardware/MAX acceptance has not passed.** Statuses: PASS / FAIL / BLOCKED / NOT RUN. Implemented code/configuration is not proof of isolation.
 

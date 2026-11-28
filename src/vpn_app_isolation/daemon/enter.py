@@ -39,12 +39,19 @@ def expected_prefix(uid: int, gid: int) -> list[str]:
 
 def main() -> None:
     import pwd
-    if os.geteuid() != 0 or len(sys.argv) < 12:
+    if os.geteuid() != 0 or len(sys.argv) < 13:
         raise SystemExit('Trusted daemon entry only; not setuid')
     uid = int(sys.argv[1])
     if uid < 1000 or uid == 65534:
         raise SystemExit('Invalid desktop uid')
-    arguments = sys.argv[2:]
+    identity = sys.argv[2]
+    prefix = '--namespace-inode='
+    if not identity.startswith(prefix) or not identity[len(prefix):].isdecimal():
+        raise SystemExit('Verified namespace identity required')
+    inode = int(identity[len(prefix):])
+    if inode <= 0 or Path('/proc/self/ns/net').stat().st_ino != inode:
+        raise SystemExit('Namespace identity changed; application will not execute')
+    arguments = sys.argv[3:]
     if arguments[:9] != expected_prefix(uid, pwd.getpwuid(uid).pw_gid):
         raise SystemExit('Invalid privilege-drop prefix')
     mask_brokers(uid)

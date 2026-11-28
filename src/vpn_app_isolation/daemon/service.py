@@ -50,7 +50,7 @@ def main() -> None:
         if not result[0]:
             raise IsolationError("Polkit authorization denied")
         if registry["uid"] is not None and registry["uid"] != uid:
-            raise IsolationError("0.1.0 supports one enrolled user per installation")
+            raise IsolationError("This version supports one enrolled user per installation")
         return uid
 
     def service_autostart() -> bool | None:
@@ -182,9 +182,11 @@ def main() -> None:
             health = inspect(engine, uid)
             # A blocked, intact namespace is safe to launch offline. Unknown integrity isn't.
             if health["state"] not in {"ACTIVE", "BLOCKED"}:
+                engine.block()
                 raise IsolationError("Isolation environment not verified; launch refused")
             app = validate_app(registry["apps"][identifier], uid)
-            process = launch(app, uid, value["files"], value["session"])
+            identity = json.loads(engine.marker.read_text())["namespace_inode"]
+            process = launch(app, uid, value["files"], value["session"], namespace_inode=identity)
             children[identifier] = process
             return process.pid
 

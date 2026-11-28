@@ -2,9 +2,11 @@
 
 Менеджер прямого сетевого выхода приложений для Ubuntu: выбранные приложения запускаются в отдельном network namespace и могут выходить через проверенные физические Ethernet/Wi-Fi. Остальная система сохраняет свою маршрутизацию, включая VPN.
 
-**0.1.0 — экспериментальный prerelease. Обязательные системные тесты не выполнены. Не заменяйте существующую изоляцию MAX на рабочей машине до испытаний в отдельной VM.** [Результаты](TEST_REPORT.md) · [Ограничения безопасности](SECURITY.md) · [English](README.en.md).
+**0.1.1 — экспериментальный патч, публикация после CI; предыдущий prerelease — 0.1.0. Обязательные системные тесты не выполнены. Не заменяйте существующую изоляцию MAX на рабочей машине до испытаний в отдельной VM.** [Результаты](TEST_REPORT.md) · [Ограничения безопасности](SECURITY.md) · [English](README.en.md).
 
-Реализованы исходный код сетевого ядра с fail-closed порядком операций, выделенная таблица маршрутов и терминальный запрет fallback, UFW route permissions, отдельный nft drop guard/NAT, отключение IPv6 для изолированной группы, фиксированный DNS, системная D-Bus/Polkit-служба, непривилегированный Qt6 GUI, трей, XDG Autostart и обратимые desktop overrides. Проверки GUI и unit-тесты доступны без root; ядро сети и реальная работа MAX ещё не подтверждены системными испытаниями.
+Реализованы исходный код сетевого ядра с fail-closed порядком операций, выделенная таблица маршрутов и терминальный запрет fallback, UFW route permissions, отдельный nft drop guard/NAT, отключение IPv6 для изолированной группы, фиксированный DNS, системная D-Bus/Polkit-служба, непривилегированный Qt6 GUI, трей, XDG Autostart и обратимые desktop overrides. Проверки GUI и unit-тесты доступны без root; предыдущие синтетические проверки ядра/UFW выполнены, но реальная работа MAX и физических подключений ещё не подтверждена.
+
+В 0.1.1 ошибка любой проверки среды закрывает запуск. Служба сверяет boot ID, inode namespace и ifindex veth; launcher повторно проверяет inode после входа в namespace.
 
 GUI содержит обзор состояния, список приложений, настройки и диагностику. MAX автоматически ищется в XDG desktop entries и предлагается добавить. Native/DEB — первый поддерживаемый путь реализации. Flatpak, Snap и AppImage отображаются с причиной отказа. Добавлен код перезапуска наблюдаемого дерева процессов от пользователя через pidfd (реальная проверка MAX ожидается); per-app namespace, multi-user и принудительное блокирование ручного запуска бинарника пока отсутствуют.
 
@@ -16,11 +18,11 @@ Ubuntu 26.04/24.04 amd64; NetworkManager, systemd, UFW, Plasma Wayland/X11. Пр
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS
-chmod +x VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run
-./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --dry-run
-./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --check
+chmod +x VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run
+./VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run --dry-run
+./VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run --check
 # Только в подготовленной тестовой системе:
-sudo ./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run
+sudo ./VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run
 vpn-app-isolation
 ```
 

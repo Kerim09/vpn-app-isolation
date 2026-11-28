@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 — unreleased experimental patch
+- Fixed false ACTIVE when the final route observation failed; incomplete observations now return ERROR.
+- Validate ready ownership, boot ID, live namespace inode and veth ifindex/type before runtime reuse and launch.
+- Pin the trusted namespace inode in the privileged child; reject namespace rebinding before application execution.
+- Revoke egress when the final launch verification fails; keep offline launches only for completely verified, closed environments.
+- Centralize version metadata and verify that current-version DEB contents match current source.
+- Add fault-injection, ownership and child-pin tests plus private-kernel regression cases. New hosted results pending.
+
 ## 0.1.0 — 2026-11-28 (experimental prerelease)
 - Read-only host audit and persistent specification/context.
 - No system deployment or migration of existing MAX isolation performed.
@@ -8,7 +16,7 @@
 - Added native MAX/XDG discovery, field-code launcher and reversible user overrides.
 - Added Qt6 GUI/tray/settings/diagnostics and XDG Autostart.
 - Added .run/DEB build, pinned bundled Qt/licensing, install/update/rollback/removal scripts and Actions.
-- Added 23 local passing tests and explicit blocked system acceptance matrix. No working host networking changed.
+- Added 24 local passing tests and explicit blocked system acceptance matrix. No working host networking changed.
 - Enrollment now preserves existing launchers until a protected process is observed and the user selects menu activation; added negative test.
 - Corrected synthetic lab ifindex lookup for private netns sysfs visibility and conservative runtime status on UFW/route degradation.
 - Independent hosted CI passed all 10 synthetic kernel/credential/broker checks (d112861); mandatory real UFW/physical/MAX matrix still blocked.

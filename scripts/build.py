@@ -13,7 +13,7 @@ import subprocess
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.1.0'
+VERSION = (ROOT/'src/vpn_app_isolation/VERSION').read_text().strip()
 NAME = 'vpn-app-isolation'
 
 
@@ -105,6 +105,7 @@ def installer(deb: Path, out: Path) -> Path:
     for name in ['install.sh','uninstall.sh','update.sh']:
         shutil.copyfile(ROOT/name,payload/name)
         (payload/name).chmod(0o755)
+    (payload/'VERSION').write_text(VERSION+'\n')
     digest = hashlib.sha256(deb.read_bytes()).hexdigest()
     (payload/'SHA256SUMS').write_text(f'{digest}  {deb.name}\n')
     archive = ROOT/'build/payload.tar.gz'
@@ -112,7 +113,7 @@ def installer(deb: Path, out: Path) -> Path:
         for path in sorted(payload.iterdir()):
             stream.add(path,arcname=path.name,recursive=False)
     sha = hashlib.sha256(archive.read_bytes()).hexdigest()
-    header = (ROOT/'packaging/installer-header.sh').read_text().replace('@PAYLOAD_SHA256@',sha)
+    header = (ROOT/'packaging/installer-header.sh').read_text().replace('@PAYLOAD_SHA256@',sha).replace('@VERSION@',VERSION)
     target = out/f'VPN-App-Isolation-{VERSION}-Linux-x86_64-installer.run'
     target.write_bytes(header.encode()+archive.read_bytes())
     target.chmod(0o755)

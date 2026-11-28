@@ -9,7 +9,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 python3 scripts/check.py
 python3 scripts/build.py
 ./install.sh --dry-run
-./dist/VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --dry-run
+./dist/VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run --dry-run
 mkdir -p .local/runtime
 chmod 700 .local/runtime
 PYTHONPATH=src XDG_RUNTIME_DIR="$PWD/.local/runtime" QT_QPA_PLATFORM=offscreen \
@@ -83,3 +83,5 @@ Host-mutating commands such as UFW reload/disable, NM restart, VPN manipulation 
 The lab additionally exercises the fixed child launcher against a synthetic Unix broker in its private /run and checks real UID/GID/groups, all capability sets and NoNewPrivs after setpriv. This narrow root-helper test does not validate real session portals, all host brokers or native Chromium sandbox behavior.
 
 The extended synthetic lab copies and bind-mounts `/etc/ufw` and `/etc/default/ufw` privately before invoking real UFW. It tests deny-without-grant, idempotent route grant/add/delete, reload retaining the independent guard, and forbidden VPN egress under reload/disable. Original host UFW files are not written. This is actual UFW behavior in a synthetic topology, not acceptance of the user's UFW/VPN/Docker rules or established-flow timing. UFW must be installed in the disposable VM.
+
+0.1.1 adds strict runtime ownership checks and an explicit child namespace pin. The lab performs a real private bind rebind of the named namespace, verifies that the child refuses execution under the stale verified inode, then restores the original binding. It also injects a failed final route observation and requires ERROR. These are synthetic regression checks, not hardware or MAX acceptance.

@@ -64,16 +64,17 @@ class LauncherTests(unittest.TestCase):
         app = {'arguments': ['%U'], 'environment': {}, 'name': 'A', 'icon': '', 'desktop': '', 'executable': '/usr/bin/true'}
         from types import SimpleNamespace
         with patch('pwd.getpwuid', return_value=SimpleNamespace(pw_gid=1000, pw_dir='/home/example', pw_name='example')):
-            command, env = launch_command(app, 1000, ['max://example'], {'WAYLAND_DISPLAY': 'wayland-0'})
+            command, env = launch_command(app, 1000, ['max://example'], {'WAYLAND_DISPLAY': 'wayland-0'}, namespace_inode=99)
             self.assertLess(command.index('--no-new-privs'), command.index('/usr/bin/true'))
             self.assertIn('--bounding-set=-all', command)
+            self.assertIn('--namespace-inode=99', command)
             self.assertNotIn('LD_PRELOAD', env)
             self.assertNotIn('http_proxy', env)
             self.assertIn('/nonexistent/', env['DBUS_SESSION_BUS_ADDRESS'])
             with self.assertRaises(IsolationError):
-                launch_command(app, 1000, [], {'LD_PRELOAD': '/evil'})
+                launch_command(app, 1000, [], {'LD_PRELOAD': '/evil'}, namespace_inode=99)
             with self.assertRaises(IsolationError):
-                launch_command(app, 0, [], {})
+                launch_command(app, 0, [], {}, namespace_inode=99)
 
     def test_export_is_allowlisted(self):
         result = anonymize({'state': 'ERROR', 'checks': {'guard': True}, 'uplink': {'gateway': 'PRIVATE'}, 'error': 'SECRET', 'connections': 'PRIVATE'})

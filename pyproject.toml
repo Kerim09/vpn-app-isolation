@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vpn-app-isolation"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Experimental direct-only application network namespaces for Ubuntu"
 requires-python = ">=3.12"
 license = {file = "LICENSE"}
@@ -17,3 +17,9 @@ vai-daemon = "vpn_app_isolation.daemon.service:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {file = ["src/vpn_app_isolation/VERSION"]}
+
+[tool.setuptools.package-data]
+vpn_app_isolation = ["VERSION"]

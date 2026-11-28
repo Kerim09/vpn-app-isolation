@@ -2,9 +2,11 @@
 
 A Qt 6 application manager for Ubuntu. Enrolled applications launch inside a network namespace with direct-only access through positively verified Ethernet/Wi-Fi interfaces. Other applications retain their existing routing, including VPN use.
 
-**0.1.0 is an experimental prerelease. Mandatory system acceptance is NOT RUN/BLOCKED. Do not replace existing MAX isolation on a working computer before disposable-VM validation.** [Evidence](TEST_REPORT.md) · [Security boundaries](SECURITY.md) · [Русский](README.md).
+**0.1.1 is an experimental patch candidate pending CI; 0.1.0 is the previous prerelease. Mandatory system acceptance is NOT RUN/BLOCKED. Do not replace existing MAX isolation on a working computer before disposable-VM validation.** [Evidence](TEST_REPORT.md) · [Security boundaries](SECURITY.md) · [Русский](README.md).
 
 The source implements a namespace/veth engine, dedicated policy table with terminal unreachable fallback protection, scoped UFW route grants, a persistent nft drop guard/NAT, blocked isolated IPv6, explicit DNS/NSS configuration, sender-bound system D-Bus/Polkit service, unprivileged GUI/tray, XDG Autostart, app discovery and reversible desktop overrides. Unit tests and offscreen GUI checks run without root. Actual kernel isolation and MAX operation have not been certified.
+
+In 0.1.1 any failed environment observation refuses launch. The service verifies boot ID, namespace inode and veth ifindex; the child checks the pinned inode again after entering the namespace.
 
 The GUI offers Overview, Applications, Settings and Diagnostics. Installed MAX desktop entries are discovered and offered for enrollment. Native/DEB is the first backend. Flatpak/Snap/AppImage are explicitly unsupported. Restart of the observed process tree uses user-owned pidfds; per-app namespaces, multiple enrolled users and mandatory control of manually launched binaries are not implemented.
 
@@ -16,11 +18,11 @@ Download the `.run` and `SHA256SUMS` from [Releases](https://github.com/Kerim09/
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS
-chmod +x VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run
-./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --dry-run
-./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --check
+chmod +x VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run
+./VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run --dry-run
+./VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run --check
 # In a prepared test VM only:
-sudo ./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run
+sudo ./VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run
 vpn-app-isolation
 ```
 

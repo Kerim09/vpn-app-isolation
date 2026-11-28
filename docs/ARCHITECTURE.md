@@ -1,4 +1,4 @@
-# Architecture 0.1.0
+# Architecture 0.1.x
 
 ```mermaid
 flowchart LR
@@ -18,7 +18,7 @@ The diagram is logical; the nft FORWARD guard executes at priority -50 before UF
 
 A single namespace serves one enrolled user and direct policy. Physical candidates need both hardware `device` sysfs association with ARPHRD_ETHER and active NM ethernet/wifi type. Bridges, VLANs, bonds, virtual Ethernet, TUN and unknown devices are rejected. Candidate gateways must be on-link. Defaults are read from all host tables, excluding the owned table, and ordered by metric or preferred interface type. If VPN removes every observable physical default, the service blocks rather than guesses a gateway.
 
-Boot-ID-scoped ownership records prevent unintentional adoption of colliding names, table 42760, priorities 100/101 or subnet. Restart blocks before reuse, validates actual guard/rules and then reconciles. New boot recreates runtime only if resource checks are clear. Interrupted creation is intentionally refused for explicit repair; an intent marker alone does not authorize speculative deletion. Completed ownership includes veth ifindex and namespace inode for safe removal.
+Boot-ID-scoped ownership records prevent unintentional adoption of colliding names, table 42760, priorities 100/101 or subnet. Restart blocks before reuse, validates actual guard/rules and then reconciles. New boot recreates runtime only if resource checks are clear. Interrupted creation is intentionally refused for explicit repair; an intent marker alone does not authorize speculative deletion. Completed ownership includes veth ifindex and namespace inode. Version 0.1.1 verifies those live identifiers plus boot ID/ready phase before reuse and every launch check; missing or failed observations cannot produce ACTIVE. The child checks the expected inode again after entering the namespace, so rebinding its name during launch refuses application execution.
 
 Topology polling every two seconds and nonblocking NetworkManager Dispatcher restart cover NM events. Dispatcher restarts block the guard through service stop. Existing conntrack/NAT entries can require TCP reconnection after uplink change. Continuous-stream transition verification, suspend/resume and offload interactions remain system acceptance gates.
 

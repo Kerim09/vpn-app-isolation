@@ -10,6 +10,7 @@ from ..common import (APP, HOST, NFT_TABLE, NS, PEER, PREF, STATE, SUBNET,
                       TABLE, VETH, IsolationError, atomic_json, run)
 from ..firewall.rules import guard_create, guard_update, ufw_permission
 from .discovery import Uplink, discover
+from .identity import require_identity, runtime_identity
 
 
 class Engine:
@@ -80,7 +81,8 @@ class Engine:
             self.run(["/usr/sbin/ip", "link", "set", VETH, "up"])
             from ..daemon.diagnostics import guard_fingerprint
             fingerprint = guard_fingerprint(json.loads(self.run(["/usr/sbin/nft", "-j", "list", "table", "inet", NFT_TABLE])))
-            atomic_json(self.marker, {"schema": 1, "phase": "ready", "ufw": saved_ufw, "boot": boot, "guard_fingerprint": fingerprint, "veth_index": int(Path(f"/sys/class/net/{VETH}/ifindex").read_text()), "namespace_inode": Path(f"/run/netns/{NS}").stat().st_ino})
+            atomic_json(self.marker, {"schema": 1, "phase": "ready", "ufw": saved_ufw,
+                                     "guard_fingerprint": fingerprint, **runtime_identity(self.run)})
         else:
             value = json.loads(self.marker.read_text())
             self.block()
@@ -89,6 +91,7 @@ class Engine:
             # Reboot leaves persistent intent but no runtime. Never trust the marker alone.
             if not Path(f"/run/netns/{NS}").exists():
                 raise IsolationError("Runtime absent (possibly reboot); explicit owned-runtime recovery required")
+            require_identity(value, self.run)
         self.block()
         dns_dir = Path("/etc/netns") / NS
         dns_dir.mkdir(parents=True, mode=0o755, exist_ok=True)

@@ -4,11 +4,12 @@ from __future__ import annotations
 import hashlib
 import json
 import socket
-from pathlib import Path
 from typing import Any, Callable
 
-from ..common import APP, NFT_TABLE, NS, TABLE, VETH, IsolationError, interface_name, run
+from .. import __version__
+from ..common import APP, NFT_TABLE, TABLE, VETH, IsolationError, interface_name, run
 from ..networking.engine import Engine
+from ..networking.identity import matches_identity, runtime_identity
 from .processes import processes
 
 
@@ -39,13 +40,16 @@ def ifindices(values: list[Any], resolve: Callable[[str], int] = socket.if_namet
 
 
 def inspect(engine: Engine, uid: int, execute: Callable[..., str] = run) -> dict[str, Any]:
-    checks: dict[str, bool] = {}
+    checks = dict.fromkeys(("guard", "namespace", "identity", "policy", "ufw", "forwarding", "allow_set", "route"), False)
     error = engine.last_error
+    observation_failed = False
     try:
         guard = json.loads(execute(["/usr/sbin/nft", "-j", "list", "table", "inet", NFT_TABLE]))
         marker = json.loads(engine.marker.read_text())
         checks["guard"] = guard_fingerprint(guard) == marker.get("guard_fingerprint")
-        checks["namespace"] = Path(f"/run/netns/{NS}").exists()
+        actual = runtime_identity(execute)
+        checks["namespace"] = actual["namespace_inode"] > 0
+        checks["identity"] = matches_identity(marker, actual)
         rules = json.loads(execute(["/usr/sbin/ip", "-j", "-4", "rule", "show"]))
         checks["policy"] = any(x.get("priority") == 100 and x.get("iif") == VETH and str(x.get("table")) == TABLE for x in rules) and any(x.get("priority") == 101 and x.get("iif") == VETH and x.get("action", x.get("type")) == "unreachable" for x in rules)
         checks["ufw"] = "Status: active" in execute(["/usr/sbin/ufw", "status"])
@@ -55,12 +59,15 @@ def inspect(engine: Engine, uid: int, execute: Callable[..., str] = run) -> dict
         checks["allow_set"] = ifindices(allowed) == ([engine.active.index] if engine.active else [])
         if engine.active:
             route = json.loads(execute(["/usr/sbin/ip", "-j", "-4", "route", "get", "9.9.9.9", "from", APP, "iif", VETH]))
-            checks["route"] = bool(route and route[0].get("dev") == engine.active.name and str(route[0].get("table")) == TABLE)
+            checks["route"] = bool(route and route[0].get("dev") == engine.active.name
+                                   and route[0].get("gateway") == engine.active.gateway
+                                   and str(route[0].get("table")) == TABLE)
         else:
             checks["route"] = False
-    except (IsolationError, OSError, ValueError, KeyError) as exc:
+    except (IsolationError, OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+        observation_failed = True
         error = str(exc)
-    protected = bool(checks.get("guard") and checks.get("policy") and checks.get("allow_set") and checks.get("namespace"))
+    protected = not observation_failed and all(checks[key] for key in ("guard", "policy", "allow_set", "namespace", "identity"))
     active = protected and all(checks.values()) and engine.active is not None
     return {"service": "running", "state": "ACTIVE" if active else ("BLOCKED" if protected and engine.active is None else "ERROR"),
             "checks": checks, "uplink": engine.active.json() if engine.active else None,
@@ -70,7 +77,7 @@ def inspect(engine: Engine, uid: int, execute: Callable[..., str] = run) -> dict
 
 def anonymize(status: dict[str, Any]) -> dict[str, Any]:
     """Allowlist export; no routes, addresses, PIDs, application paths or logs."""
-    return {"schema": 1, "version": "0.1.0", "state": status.get("state", "UNKNOWN"),
-            "checks": {key: bool(value) for key, value in status.get("checks", {}).items() if key in {"guard", "namespace", "policy", "ufw", "forwarding", "allow_set", "route"}},
+    return {"schema": 1, "version": __version__, "state": status.get("state", "UNKNOWN"),
+            "checks": {key: bool(value) for key, value in status.get("checks", {}).items() if key in {"guard", "namespace", "identity", "policy", "ufw", "forwarding", "allow_set", "route"}},
             "system_acceptance": status.get("system_acceptance", "NOT RUN"),
             "last_test": status.get("last_test", "NOT RUN")}

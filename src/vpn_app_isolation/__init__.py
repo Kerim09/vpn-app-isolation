@@ -1,2 +1,4 @@
-"""VPN App Isolation. Experimental; system acceptance pending."""
-__version__ = "0.1.0"
+"""VPN App Isolation. Experimental; mandatory system acceptance pending."""
+from pathlib import Path
+
+__version__ = Path(__file__).with_name("VERSION").read_text().strip()

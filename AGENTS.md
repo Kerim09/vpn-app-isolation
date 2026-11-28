@@ -1,7 +1,7 @@
 # VPN App Isolation — persistent development rules
 
 Read PROJECT_SPEC.md, PROJECT_STATUS.md, ROADMAP.md, DECISIONS.md and TEST_REPORT.md first.
-Target Ubuntu 26.04 / 24.04, amd64, Plasma 6 Wayland plus X11. Version 0.1.0 is experimental until the mandatory system matrix passes.
+Target Ubuntu 26.04 / 24.04, amd64, Plasma 6 Wayland plus X11. Versions 0.1.x are experimental until the mandatory system matrix passes.
 
 - Never disable the Codex sandbox, escalate around its restrictions, alter working network configuration during development, or change Click&Paste, Keenetic, existing MAX isolation, VPNs, Docker/LXC or unrelated projects.
 - Read-only audit precedes host changes. Raw audit/logs, routes, addresses, captures, backups and user settings belong under ignored `.local/`, mode 0700/0600. Never commit credentials or host evidence.

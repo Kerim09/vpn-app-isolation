@@ -1,4 +1,4 @@
-# Roadmap 0.1.0 experimental
+# Roadmap 0.1.1 experimental continuation
 
 Code implementation and system acceptance are separate. P0 safety, P1 usable release, P2 expansion.
 
@@ -12,7 +12,7 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 | 5 P1 | GUI/tray/singleton/themes/RU-EN/settings; depends 4 | Real source/bundled offscreen four-page GUI PASS; native Plasma/login NOT RUN |
 | 6 P0 | runtime/process/route/guard diagnostics/export; depends 3–5 | Real synthetic kernel inspector + export unit PASS; packet-capture monitoring/real transitions BLOCKED |
 | 7 P1 | install/update/remove/rollback/run/DEB/SHA; depends 6 | Build/protected payload/integrity/dry-run PASS; live lifecycle/rollback NOT RUN |
-| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | 24 local tests + 19 hosted kernel/UFW/helper cases PASS; mandatory actual-system matrix BLOCKED/NOT RUN |
+| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | IN PROGRESS: 0.1.1 ownership/probe fixes, 37 local tests PASS; new hosted regressions pending. Prior 0.1.0 19 kernel cases are historical; actual-system matrix BLOCKED/NOT RUN |
 | 9 P1 | public main/Actions/release; depends 8 readiness disclosure | PASS for experimental scope: public main, both CI jobs, published v0.1.0 prerelease and verified assets |
 
 ## Remaining work before stable
@@ -25,3 +25,10 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 - P2: verified Flatpak/Snap/AppImage, per-app namespaces, multiple users, stronger IPC/AppArmor enforcement.
 
 Next: execute mandatory VM matrix on actual Plasma/MAX/physical uplinks. Stable release remains blocked.
+
+## 0.1.1 milestone
+
+- PASS locally: close incomplete probe results; verify live ready ownership; pin child namespace after entry; refuse/revoke failed launch verification.
+- PASS locally: single version source, current-package source/version checks, corrected diagnostic and API regressions.
+- NOT RUN: expanded hosted namespace-rebind/failure cases; execute after checked push.
+- Next independent work: actual synthetic IPv6/DNS/established-stream transition coverage; hardware/MAX acceptance still requires separate target VM.

@@ -36,7 +36,8 @@ jobs:
           PYTHONPATH=src /usr/bin/python3 -m unittest discover -s tests -v
           cd dist
           sha256sum -c SHA256SUMS
-          ./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --dry-run
+          vai_version=$(cat ../src/vpn_app_isolation/VERSION)
+          ./VPN-App-Isolation-"$vai_version"-Linux-x86_64-installer.run --dry-run
       - name: Offscreen GUI
         env:
           QT_QPA_PLATFORM: offscreen
@@ -47,7 +48,7 @@ jobs:
           XDG_RUNTIME_DIR="$PWD/.local/runtime" python -m vpn_app_isolation.gui.main --smoke-test
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: vpn-app-isolation-0.1.0-experimental
+          name: vpn-app-isolation-experimental
           path: dist/*
           retention-days: 7
           if-no-files-found: error

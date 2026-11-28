@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
     QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QStackedWidget,
     QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget, QMenu)
 
+from .. import __version__
 from ..common import CONFIG, IsolationError, load_config
 from ..daemon.diagnostics import anonymize
 from ..launchers.client import Client
@@ -54,7 +55,7 @@ class Window(QMainWindow):
         self.previous_state = ''
         self.last_violations: set[str] = set()
         self.service_boot_loaded = False
-        self.setWindowTitle('VPN App Isolation · 0.1.0 experimental')
+        self.setWindowTitle(f'VPN App Isolation · {__version__} experimental')
         self.resize(1130, 740)
         self.setWindowIcon(QIcon.fromTheme('network-vpn', QIcon('/usr/share/icons/hicolor/scalable/apps/io.github.Kerim09.VpnAppIsolation.svg')))
         frame = QWidget()
@@ -460,7 +461,7 @@ class Window(QMainWindow):
         QMessageBox.warning(self,'VPN App Isolation',message)
 
     def about(self) -> None:
-        QMessageBox.about(self,'VPN App Isolation','0.1.0 · MIT · Experimental\nhttps://github.com/Kerim09/vpn-app-isolation\n'
+        QMessageBox.about(self,'VPN App Isolation',f'{__version__} · MIT · Experimental\nhttps://github.com/Kerim09/vpn-app-isolation\n'
             +self.t('IPv4 direct-only; IPv6 блокируется. Ограничения IPC: SECURITY.md.','IPv4 direct-only; IPv6 blocked. IPC limitations: SECURITY.md.'))
 
     def open_page(self, index: int) -> None:

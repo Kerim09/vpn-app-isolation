@@ -26,3 +26,9 @@ A network namespace alone does not stop glibc nss-resolve/nscd or filesystem D-B
 
 ## ADR-009 — restart belongs to the desktop user
 GUI restart uses pidfds, checks UID/start time/netns against observed process records, signals only the selected application's observed tree with SIGTERM and waits at most three seconds. No root kill-PID API, forced kill, or unrelated namespace process termination. Detached/reparented helper completeness remains a documented limitation. Service boot activation uses a separate fixed boolean D-Bus operation with administrative authorization and never stops current protection.
+
+## ADR-010 — complete observations and pinned runtime ownership (0.1.1)
+Initialize every required health check to false and treat any observation failure as ERROR, including offline verification. ACTIVE requires the full check set, not all values accumulated so far. Reuse/health checks compare the ready record, boot ID, live namespace inode and live veth ifindex/type. The service passes the verified inode internally to the root child; after `ip netns exec`, the child compares `/proc/self/ns/net` before private mounts, credential drop or user execution. This closes the named-namespace rebind window without adding a caller-selectable namespace or root API. The root-administrator trust boundary remains unchanged.
+
+## ADR-011 — one release version source
+`src/vpn_app_isolation/VERSION` feeds runtime, setuptools metadata, DEB builder, self-extractor and installer selection. The payload includes that version. Tests select only artifacts for the current version and compare packaged source to the working source; old 0.1.0 artifacts cannot count as verification of 0.1.1. Existing published tags/assets are immutable.

@@ -2,7 +2,7 @@
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 case "${1:-}" in
-    --help|-h) echo 'VPN App Isolation 0.1.0 experimental installer. Options: --check --dry-run --help'; exit 0 ;;
+    --help|-h) echo 'VPN App Isolation @VERSION@ experimental installer. Options: --check --dry-run --help'; exit 0 ;;
 esac
 vai_tmp=$(mktemp -d)
 trap 'rm -rf -- "$vai_tmp"' EXIT

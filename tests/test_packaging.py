@@ -3,6 +3,8 @@ import subprocess
 import tarfile
 import unittest
 
+from vpn_app_isolation import __version__
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -16,18 +18,38 @@ class PackagingTests(unittest.TestCase):
                     self.assertEqual(result.returncode,0,result.stderr)
 
     def test_deb_code_is_protected_and_no_setuid(self):
-        package = ROOT/'dist/vpn-app-isolation_0.1.0_amd64.deb'
+        package = ROOT/f'dist/vpn-app-isolation_{__version__}_amd64.deb'
         if not package.exists():
             self.skipTest('Build artifact not present')
         process = subprocess.Popen(['/usr/bin/dpkg-deb','--fsys-tarfile',str(package)],stdout=subprocess.PIPE)
         count = 0
+        verified_sources = 0
         with tarfile.open(fileobj=process.stdout,mode='r|') as archive:
             for item in archive:
                 self.assertEqual(item.uid,0)
                 self.assertEqual(item.gid,0)
                 self.assertFalse(item.mode & 0o022,item.name)
                 self.assertFalse(item.mode & 0o6000,item.name)
+                prefix = 'usr/lib/vpn-app-isolation/vpn_app_isolation/'
+                name = item.name.removeprefix('./')
+                if item.isfile() and name.startswith(prefix):
+                    source = ROOT/'src/vpn_app_isolation'/name[len(prefix):]
+                    verified_sources += 1
+                    self.assertTrue(source.is_file(),item.name)
+                    self.assertEqual(archive.extractfile(item).read(),source.read_bytes(),item.name)
                 count += 1
         process.stdout.close()
         self.assertEqual(process.wait(),0)
         self.assertGreater(count,20)
+        expected_sources = [p for p in (ROOT/'src/vpn_app_isolation').rglob('*') if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc']
+        self.assertEqual(verified_sources,len(expected_sources))
+
+    def test_built_package_and_installer_use_current_version(self):
+        package = ROOT/f'dist/vpn-app-isolation_{__version__}_amd64.deb'
+        installer = ROOT/f'dist/VPN-App-Isolation-{__version__}-Linux-x86_64-installer.run'
+        if not package.exists() or not installer.exists():
+            self.skipTest('Current build artifacts not present')
+        result = subprocess.run(['/usr/bin/dpkg-deb','--field',str(package),'Version'],capture_output=True,text=True,check=True)
+        self.assertEqual(result.stdout.strip(),__version__)
+        result = subprocess.run([str(installer),'--help'],capture_output=True,text=True,check=True)
+        self.assertIn(__version__,result.stdout)

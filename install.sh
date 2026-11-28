@@ -11,11 +11,15 @@ case "$vai_mode" in
     --check|--dry-run|install) ;;
     *) echo 'Unknown option' >&2; exit 2 ;;
 esac
+vai_version_file="$vai_root/VERSION"
+if [[ ! -f "$vai_version_file" ]]; then vai_version_file="$vai_root/src/vpn_app_isolation/VERSION"; fi
+vai_version=$(cat -- "$vai_version_file")
+[[ "$vai_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid package version' >&2; exit 1; }
 . /etc/os-release
 if [[ "$ID" != ubuntu || ! "$VERSION_ID" =~ ^(24\.04|26\.04)$ || "$(dpkg --print-architecture)" != amd64 ]]; then
     echo 'Supported: Ubuntu 24.04/26.04 amd64 only' >&2; exit 1
 fi
-echo "Ubuntu $VERSION_ID amd64. Target user: ${SUDO_USER:-$(id -un)}."
+echo "VPN App Isolation $vai_version. Ubuntu $VERSION_ID amd64. Target user: ${SUDO_USER:-$(id -un)}."
 echo 'Plan: install root-owned Python/Qt application, system service, Polkit, XDG tray autostart.'
 echo 'Preserve config, launcher backups and registry. No UFW reset, VPN change or MAX migration.'
 echo 'Networking remains unconfigured until explicit app enrollment. IPv4 forwarding must be reviewed separately.'
@@ -29,9 +33,9 @@ done
 if [[ "$vai_mode" == --dry-run ]]; then exit 0; fi
 if [[ "$vai_mode" == --check ]]; then exit "$vai_missing"; fi
 if [[ "$EUID" != 0 ]]; then echo 'Run sudo ./install.sh for installation; --check/--dry-run do not need root.' >&2; exit 1; fi
-vai_deb="$vai_root/vpn-app-isolation_0.1.0_amd64.deb"
+vai_deb="$vai_root/vpn-app-isolation_${vai_version}_amd64.deb"
 if [[ ! -f "$vai_deb" ]]; then
-    vai_deb="$vai_root/dist/vpn-app-isolation_0.1.0_amd64.deb"
+    vai_deb="$vai_root/dist/vpn-app-isolation_${vai_version}_amd64.deb"
 fi
 if [[ ! -f "$vai_deb" ]]; then echo 'Build first: python3 scripts/build.py' >&2; exit 1; fi
 vai_backup="/var/lib/vpn-app-isolation/backups/$(date -u +%Y%m%dT%H%M%SZ)-$$"
