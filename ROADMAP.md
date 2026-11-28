@@ -1,4 +1,4 @@
-# Roadmap 0.1.1 experimental continuation
+# Roadmap 0.1.2 experimental continuation
 
 Code implementation and system acceptance are separate. P0 safety, P1 usable release, P2 expansion.
 
@@ -19,7 +19,7 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 
 - P0: complete docs/TESTING.md on both Ubuntu versions, actual Wi-Fi/Ethernet, relevant VPNs, MAX and packet capture including established flows and transition windows.
 - P0: actual session Polkit denial/other UID, portals/broker masks/NSS, native Chromium sandbox and cgroup lifecycle checks.
-- P0: automated safe recovery of interrupted same-boot creation; currently ownership review and manual repair required, guard stays blocked.
+- P0: journaled automatic interrupted-creation recovery and retryable removal implemented for 0.1.2; expanded real crash/ownership tests pending hosted execution.
 - P1: real Plasma service-autostart and pidfd restart validation; detached descendants, pinned launcher migration/desktop update detection and customized XDG restoration.
 - P1: full install/update/rollback/remove acceptance and reviewed cleanup of retained user preferences/recovery state.
 - P2: verified Flatpak/Snap/AppImage, per-app namespaces, multiple users, stronger IPC/AppArmor enforcement.

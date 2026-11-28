@@ -4,6 +4,8 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
+import uuid
 from pathlib import Path
 from typing import Any, Callable
 
@@ -12,6 +14,7 @@ from ..common import (APP, HOST, NFT_TABLE, NS, PEER, PREF, STATE, SUBNET,
 from ..firewall.rules import guard_create, guard_update, ufw_permission
 from .discovery import Uplink, discover
 from .identity import require_identity, runtime_identity
+from .recovery import cleanup, locked, owner, staging
 
 
 def write_namespace_file(path: Path, content: str) -> None:
@@ -35,9 +38,40 @@ class Engine:
         self.last_error: str | None = None
         self.marker = state / "network.json"
 
-    def block(self) -> None:
-        self.run(["/usr/sbin/nft", "-f", "-"], data=guard_update(None))
+    def quarantine(self) -> None:
+        """Sever only a positively owned veth if guard/state is damaged."""
+        links = json.loads(self.run(["/usr/sbin/ip", "-j", "-d", "link", "show"]))
+        link = next((x for x in links if x["ifname"] == VETH), None)
+        if not link or link.get("linkinfo", {}).get("info_kind") != "veth":
+            return
+        tagged = bool(re.fullmatch(r"vpn-app-isolation:[a-f0-9]{32}", link.get("ifalias", "")))
+        legacy = False
+        try:
+            record = json.loads(self.marker.read_text())
+            legacy = (record.get("schema") == 1 and record.get("phase") == "ready"
+                      and record.get("veth_index") == link["ifindex"]
+                      and record.get("boot") == Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+                      and record.get("namespace_inode") == Path("/run/netns/vai-direct").stat().st_ino)
+        except (OSError, ValueError):
+            pass
+        if tagged or legacy:
+            self.run(["/usr/sbin/ip", "link", "set", VETH, "down"])
         self.active = None
+
+    def block(self) -> None:
+        self.active = None
+        try:
+            self.run(["/usr/sbin/nft", "-f", "-"], data=guard_update(None))
+            if self.marker.exists():
+                record = json.loads(self.marker.read_text())
+                if record.get("guard_fingerprint"):
+                    from ..daemon.diagnostics import guard_fingerprint
+                    actual = json.loads(self.run(["/usr/sbin/nft", "-j", "list", "table", "inet", NFT_TABLE]))
+                    if guard_fingerprint(actual) != record["guard_fingerprint"]:
+                        raise IsolationError("Guard structure changed; owned veth quarantined")
+        except Exception:
+            self.quarantine()
+            raise
 
     def _check_free(self) -> None:
         """Never adopt or flush a resource just because it has our desired name."""
@@ -71,18 +105,42 @@ class Engine:
                 raise IsolationError("Isolation subnet overlaps an existing route; no changes made")
 
     def ensure(self, config: dict[str, Any]) -> None:
+        with locked(self.state):
+            try:
+                self._ensure(config)
+            except Exception:
+                self.quarantine()
+                raise
+
+    def _ensure(self, config: dict[str, Any]) -> None:
         boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
         previous = json.loads(self.marker.read_text()) if self.marker.exists() else None
         saved_ufw = previous.get("ufw", []) if previous else []
-        new_boot = previous and previous.get("boot") != boot
-        if not previous or new_boot:
+        if previous and previous.get("phase") in {"creating", "removing"}:
+            # Never resume commands speculatively. Validate and roll back our
+            # exact partial transaction, then start a new guarded attempt.
+            cleanup(self, previous)
+            self.marker.unlink()
+            previous = None
+        if not previous or previous.get("boot") != boot:
             self._check_free()
-            # Write intent before any mutation; partial setup requires explicit repair,
-            # never delete resources speculatively on daemon restart.
-            atomic_json(self.marker, {"schema": 1, "phase": "creating", "ufw": saved_ufw, "boot": boot})
-            self.run(["/usr/sbin/nft", "-f", "-"], data=guard_create())
-            self.run(["/usr/sbin/ip", "netns", "add", NS])
-            self.run(["/usr/sbin/ip", "link", "add", VETH, "type", "veth", "peer", "name", PEER])
+            record = {"schema": 2, "phase": "creating", "ufw": saved_ufw,
+                      "boot": boot, "token": uuid.uuid4().hex}
+            if (Path("/run/netns") / staging(record)).exists():
+                raise IsolationError("Random staging identifier collision; no changes made")
+            atomic_json(self.marker, record)
+            self.run(["/usr/sbin/nft", "-f", "-"], data=guard_create(owner(record)))
+            temporary = staging(record)
+            self.run(["/usr/sbin/ip", "netns", "add", temporary])
+            record["namespace_inode"] = (Path("/run/netns") / temporary).stat().st_ino
+            atomic_json(self.marker, record)
+            target = Path("/run/netns") / NS
+            # O_EXCL: a foreign binding appearing after conflict checks wins;
+            # never mount over an existing namespace.
+            fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+            os.close(fd)
+            self.run(["/usr/bin/mount", "--bind", str(Path("/run/netns") / temporary), str(target)])
+            self.run(["/usr/sbin/ip", "link", "add", "name", VETH, "alias", owner(record), "type", "veth", "peer", "name", PEER])
             self.run(["/usr/sbin/ip", "link", "set", PEER, "netns", NS])
             self.run(["/usr/sbin/ip", "address", "add", HOST + "/30", "dev", VETH])
             self.run(["/usr/sbin/ip", "netns", "exec", NS, "/usr/sbin/sysctl", "-qw", "net.ipv6.conf.all.disable_ipv6=1", "net.ipv6.conf.default.disable_ipv6=1"])
@@ -95,17 +153,19 @@ class Engine:
             self.run(["/usr/sbin/ip", "link", "set", VETH, "up"])
             from ..daemon.diagnostics import guard_fingerprint
             fingerprint = guard_fingerprint(json.loads(self.run(["/usr/sbin/nft", "-j", "list", "table", "inet", NFT_TABLE])))
-            atomic_json(self.marker, {"schema": 1, "phase": "ready", "ufw": saved_ufw,
-                                     "guard_fingerprint": fingerprint, **runtime_identity(self.run)})
+            atomic_json(self.marker, {**record, "phase": "ready", "guard_fingerprint": fingerprint, **runtime_identity(self.run)})
         else:
-            value = json.loads(self.marker.read_text())
             self.block()
-            if value["phase"] != "ready":
-                raise IsolationError("Partial setup: repair in a disposable VM before proceeding")
-            # Reboot leaves persistent intent but no runtime. Never trust the marker alone.
-            if not Path(f"/run/netns/{NS}").exists():
-                raise IsolationError("Runtime absent (possibly reboot); explicit owned-runtime recovery required")
-            require_identity(value, self.run)
+            require_identity(previous, self.run)
+        # A ready commit precedes removal of the staging name. Both bindings
+        # refer to the same pinned inode; a crash here is harmless and retryable.
+        ready = json.loads(self.marker.read_text())
+        if ready.get("schema") == 2:
+            temporary = Path("/run/netns") / staging(ready)
+            if temporary.exists():
+                if temporary.is_symlink() or temporary.stat().st_ino != ready["namespace_inode"]:
+                    raise IsolationError("Staging namespace ownership changed")
+                self.run(["/usr/sbin/ip", "netns", "delete", temporary.name])
         self.block()
         dns_dir = self.namespace_root / NS
         dns_dir.mkdir(parents=True, mode=0o755, exist_ok=True)
@@ -113,9 +173,21 @@ class Engine:
         nss = Path("/etc/nsswitch.conf").read_text().splitlines()
         nss = [line for line in nss if not line.lstrip().startswith("hosts:")]
         write_namespace_file(dns_dir / "nsswitch.conf", "\n".join(nss) + "\nhosts: files dns\n")
-        # Disable host reverse-path filtering ONLY on our veth. VPN PBR would
-        # otherwise cause false drops. No changes to physical/all settings.
         self.run(["/usr/sbin/sysctl", "-qw", f"net.ipv4.conf.{VETH}.rp_filter=0"])
+
+    def remove(self) -> None:
+        with locked(self.state):
+            if not self.marker.exists():
+                self._check_free()
+                return
+            record = json.loads(self.marker.read_text())
+            # Preserve legacy ready evidence until cleanup completes. Modern
+            # removal intent survives retries after individual objects vanish.
+            if record.get("schema") == 2:
+                record["phase"] = "removing"
+                atomic_json(self.marker, record)
+            cleanup(self, record)
+            self.marker.unlink()
 
     def reconcile(self, config: dict[str, Any]) -> None:
         self.block()

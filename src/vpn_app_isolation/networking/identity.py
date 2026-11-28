@@ -26,7 +26,7 @@ def runtime_identity(execute: Callable[..., str] = run) -> dict[str, str | int]:
 
 def matches_identity(record: dict[str, Any], actual: dict[str, Any]) -> bool:
     return (isinstance(record, dict) and type(record.get("schema")) is int
-            and record["schema"] == 1 and record.get("phase") == "ready"
+            and record["schema"] in {1, 2} and record.get("phase") == "ready"
             and isinstance(record.get("boot"), str) and record["boot"] == actual["boot"]
             and all(type(record.get(key)) is int and record[key] > 0
                     and record[key] == actual[key] for key in ("veth_index", "namespace_inode")))

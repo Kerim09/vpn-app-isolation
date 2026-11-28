@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 — unreleased prerelease candidate
+- Journaled, ownership-checked partial creation rollback/retry; idempotent removal, operation locking, durable state and damaged-runtime quarantine.
+- Actual SIGKILL mutation-boundary coverage added to the private Engine/UFW lab (execution pending).
+
 ## 0.1.1 — 2026-11-28 (experimental prerelease)
 - Published immutable v0.1.1 source/tag 5246abd with .run/DEB/SHA256SUMS; uploaded sizes/digests verified. v0.1.0 assets preserved.
 - Verification: 41 post-build tests and 62 actual private-kernel cases PASS in release-source run 46126537671; real hardware/MAX/desktop and installed lifecycle remain BLOCKED/NOT RUN.

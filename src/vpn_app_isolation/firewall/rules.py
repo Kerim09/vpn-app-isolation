@@ -7,8 +7,9 @@ from ..networking.discovery import Uplink
 BLOCKED_DESTINATIONS = "0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/4, 240.0.0.0/4"
 
 
-def guard_create() -> str:
-    return f'''create table inet {NFT_TABLE}
+def guard_create(owner: str | None = None) -> str:
+    declaration = f' {{ comment "{owner}"; }}' if owner else ''
+    return f'''create table inet {NFT_TABLE}{declaration}
 add set inet {NFT_TABLE} physical {{ type iface_index; }}
 add chain inet {NFT_TABLE} input {{ type filter hook input priority -50; policy accept; }}
 add rule inet {NFT_TABLE} input iifname "{VETH}" counter drop

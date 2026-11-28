@@ -81,6 +81,11 @@ def atomic_json(path: Path, value: Any, mode: int = 0o600) -> None:
             os.fsync(stream.fileno())
         os.chmod(temporary, mode)
         os.replace(temporary, path)
+        parent_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(parent_fd)
+        finally:
+            os.close(parent_fd)
     finally:
         Path(temporary).unlink(missing_ok=True)
 

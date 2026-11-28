@@ -132,7 +132,11 @@ while True:
                         restarted.ensure(config)
                     except IsolationError:
                         rejected = True
-                    verdict('incomplete creation remains closed',rejected and inspect(restarted,0)['state']=='ERROR' and not packet())
+                    verdict('journaled incomplete creation automatically recovers closed',not rejected and inspect(restarted,0)['state']=='BLOCKED' and not packet())
+                    restarted.remove();restarted.remove()
+                    verdict('repeated removal is idempotent',not restarted.marker.exists())
+                    from crash_lab import crash_checks
+                    crash_checks(restarted,config,packet,verdict,root)
             finally:
                 run(['/usr/bin/umount','/etc/default/ufw'])
                 run(['/usr/bin/umount','/etc/ufw'])
