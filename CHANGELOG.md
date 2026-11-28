@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.2 — 2026-11-28 (experimental prerelease)
+- Published immutable v0.1.2 at9e9f849 from successful exact-source CI46160484208; .run/DEB/SHA256SUMS sizes/digests verified. Prior releases unchanged.
 - Preserve foreign reserved-name firewall tables during unconfigured stop/removal; validate table nonce or legacy identity before revocation.
 - Fix false missing dependencies on multiarch desktops; require installed amd64/all rather than accepting i386-only libraries.
 - Fix missing GUI system dependencies on clean Ubuntu; canonical library manifest and package metadata verification.
@@ -8,7 +9,7 @@
 - Harden invalid DEB/extra-option checks, root rollback path ownership, strict launcher input, kernel-only stop fallback and explicit purge.
 - Add native-system MAX preparation for shadowed desktop entries, tracked enrollment rollback and legacy-preserving conflict checks.
 - Journaled, ownership-checked partial creation rollback/retry; idempotent removal, operation locking, durable state and damaged-runtime quarantine.
-- PASS at8ace68f:61 tests /156 actual kernel cases with46 SIGKILL /46 installed-system cases;5 native Wayland +5 XWayland tray probes also pass. Mandatory actual MAX/physical matrix remains incomplete.
+- PASS at9e9f849:61 tests /156 actual kernel cases with46 SIGKILL /46 installed-system cases;5 native Wayland +5 XWayland tray probes also pass. Mandatory actual MAX/physical matrix remains incomplete.
 - Safe local diagnostic reports, staged user-only MAX handover with rollback, protected read-only legacy file backup, launcher backup integrity/mode checks.
 - Rebind Polkit proxy after authority restart; serialize reconciliation with creation/removal and quarantine on scalar/corrupt state.
 

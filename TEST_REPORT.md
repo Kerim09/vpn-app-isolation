@@ -1,10 +1,10 @@
-# Test report — 0.1.2 prerelease candidate
+# Test report — 0.1.2 prerelease
 
 Use PASS / FAIL / BLOCKED / NOT RUN. Query completion, mocked unit effects, actual kernel evidence, installed system behavior and real desktop/MAX acceptance are different evidence.
 
 ## Verified baseline
 
-[Run 46159950438](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46159950438), **8ace68f09230484ee6bcb80dd5dbcb192574d7c9**, all three jobs **PASS**. [Sanitized exact cases](docs/ci-evidence-0.1.2.json):
+[Run 46160484208](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46160484208), **9e9f84944c942df23351fde379873dd4f88e7f4f**, all three jobs **PASS**. [Sanitized exact cases](docs/ci-evidence-0.1.2.json):
 
 - **61 post-build unit/package tests PASS**, DEB/.run integrity/source/metadata, shell/XML/desktop checks and offscreen GUI. Local current-version build also passed 61 tests without skips. Privileged operations in ordinary tests are mocked; no local root mutations.
 - **156 actual private-kernel/UFW cases PASS**, including **46 actual SIGKILL** boundaries in ensure/reconcile/remove workers. Parent invokes the fixed stop hook and checks real closure/recovery/direct packets/idempotent removal. Separate installed-service tests kill the actual daemon.
@@ -54,3 +54,5 @@ Reproduce with scripts/check.py, scripts/build.py, ordinary unittest, installer 
 Historical immutable prerelease evidence: docs/ci-evidence-0.1.1.json / docs/release-evidence-0.1.1.json and docs/ci-evidence.json / docs/release-evidence.json. No current stable or actual MAX-isolation claim is made.
 
 Final review PASS: bounded FIFO descriptor refusal; private aggregate/split-default route tests and actual no-main-route-change refusal; engine and fixed stop-hook preserve a foreign reserved-name firewall. Actual local multiarch --check initially reported false missing libraries (concatenated installed statuses); corrected architecture/newline-aware query returns0 and five fixture variants reject i386-only/config-files. All 61 exact-artifact tests pass without skips. Stale artifact/source mismatches correctly failed before rebuilding; they are not acceptance failures after rebuild.
+
+Publication PASS: immutable tagv0.1.2 targets9e9f849 after all three exact-source CI jobs succeeded. Release uses the same CI artifacts consumed by installed-lifecycle. All three uploaded sizes/digests verified; prior0.1.0/0.1.1 assets unchanged. docs/release-evidence-0.1.2.json records the publication. Main may add documentation-only evidence afterwards; it does not rewrite release assets. The exact downloaded CI artifacts also pass61 local tests/no skips; installer --check/--dry-run and checksums pass.

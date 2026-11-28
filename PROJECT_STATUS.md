@@ -1,6 +1,6 @@
-# Project status — 0.1.2 candidate, 2026-11-28
+# Project status — 0.1.2 prerelease, 2026-11-28
 
-Current stage: **8, system acceptance / IN PROGRESS**. Not stable. v0.1.1 and v0.1.0 published prerelease tags/assets are immutable. v0.1.2 is prepared for publication after final available checks.
+Current stage: **8, system acceptance / IN PROGRESS**. Not stable. v0.1.1 and v0.1.0 published prerelease tags/assets are immutable. v0.1.2 is published as prerelease at9e9f849; source tag and all three release asset sizes/SHA256 verified.
 
 ## Baseline and authorization
 
@@ -17,7 +17,7 @@ Continued clean main 2870e2e, matched origin; restored AGENTS/spec/status/roadma
 
 ## Verified evidence
 
-Last fully CI-verified production commit: **8ace68f09230484ee6bcb80dd5dbcb192574d7c9**, [run 46159950438](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46159950438), all three jobs PASS: **61 post-build tests, 156 actual private-kernel cases (46 SIGKILL boundaries), 46 actual installed-system cases**. Exact sanitized evidence: docs/ci-evidence-0.1.2.json. Installed cases include install0.1.1/upgrade/reinstall/rollback/purge, live Polkit denial/fixture authorization/other-UID refusal, child drop, real ExecStopPost with restart disabled, broken helper, actual UFW/NM/daemon restart, GUI singleton, reports/backups and foreign-rule preservation. Positive authorization uses explicit private VM-only rule, not a certified native admin-agent session.
+Last fully CI-verified production commit: **9e9f84944c942df23351fde379873dd4f88e7f4f**, [run 46160484208](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46160484208), all three jobs PASS: **61 post-build tests, 156 actual private-kernel cases (46 SIGKILL boundaries), 46 actual installed-system cases**. Exact sanitized evidence: docs/ci-evidence-0.1.2.json. Installed cases include install0.1.1/upgrade/reinstall/rollback/purge, live Polkit denial/fixture authorization/other-UID refusal, child drop, real ExecStopPost with restart disabled, broken helper, actual UFW/NM/daemon restart, GUI singleton, reports/backups and foreign-rule preservation. Positive authorization uses explicit private VM-only rule, not a certified native admin-agent session.
 
 Native source GUI: **5 Wayland +5 xcb-on-XWayland PASS**, actual KDE watcher registration, icon, close-to-tray, four pages. docs/gui-evidence-0.1.2.json includes GUI source hash; no screenshots/host private data. Test harness PID mapping corrected to use credentials as seen by one bus. This is not fresh login/autostart, independent X11 login or visual certification.
 
@@ -34,7 +34,7 @@ BLOCKED/NOT RUN: actual MAX traffic/children/menu/update, physical Wi-Fi/Etherne
 
 ## Git/GitHub and next step
 
-Public Kerim09/vpn-app-isolation, main, normal reviewed commits/pushes. No secrets/raw owner diagnostics/settings/pcaps/backup files tracked. Next: finish exact final packaging/source CI and publish **v0.1.2 prerelease**; then remaining real MAX/hardware acceptance. Version remains experimental.
+Public Kerim09/vpn-app-isolation, main, normal reviewed commits/pushes. No secrets/raw owner diagnostics/settings/pcaps/backup files tracked. Published [v0.1.2 prerelease](https://github.com/Kerim09/vpn-app-isolation/releases/tag/v0.1.2) with the exact successful CI artifacts (.run/DEB/SHA256SUMS). docs/release-evidence-0.1.2.json records provenance/digests. Prior releases unchanged. Next: remaining real MAX/hardware acceptance in the prepared target environment. Version remains experimental.
 
 ```bash
 python3 scripts/check.py
@@ -49,4 +49,4 @@ sudo ./scripts/vm-kernel-test.sh --disposable-vm
 
 Exact safe real-Ubuntu install/acceptance/rollback commands: docs/ACCEPTANCE_UBUNTU.md. Migration/backup and explicit prepare authorization: docs/MIGRATION_MAX.md. Never replace working MAX isolation before the target matrix.
 
-Final audit fixes verified: nonblocking/no-follow descriptor inspection rejects executable-to-FIFO replacement; explicit remote private aggregate allocation refuses before network mutation; block/stop proves firewall ownership before mutation and preserves an unconfigured foreign reserved-name table. Modern nonce or exact legacy identity/fingerprint controls revocation; broken-helper fallback severs only the exact owned link. Multiarch dependency checks require installed amd64/all; actual local --check returns0 and five unit variants reject i386-only/config-files. All 61 local post-build tests PASS/no skips;47 source checks PASS. Source code is frozen for the prerelease; final documentation/artifact/publication checks follow.
+Final audit fixes verified: nonblocking/no-follow descriptor inspection rejects executable-to-FIFO replacement; explicit remote private aggregate allocation refuses before network mutation; block/stop proves firewall ownership before mutation and preserves an unconfigured foreign reserved-name table. Modern nonce or exact legacy identity/fingerprint controls revocation; broken-helper fallback severs only the exact owned link. Multiarch dependency checks require installed amd64/all; actual local --check returns0 and five unit variants reject i386-only/config-files. All 61 local post-build tests PASS/no skips;47 source checks PASS. Published immutable release source9e9f849 passed all three CI jobs; its CI artifacts passed an additional local61-test run, source/checksum and installer --check/--dry-run checks. Main may contain a later documentation-only publication record; production code is identical to the verified release. Local qemu/virsh/device probes remain unavailable. No host changes or actual MAX migration were performed.

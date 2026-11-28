@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": "0.1.2",
-  "commit": "8ace68f09230484ee6bcb80dd5dbcb192574d7c9",
-  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46159950438",
+  "commit": "9e9f84944c942df23351fde379873dd4f88e7f4f",
+  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46160484208",
   "jobs": [
     {
       "name": "synthetic-kernel-lab",
