@@ -81,6 +81,7 @@ class Window(QMainWindow):
         self.callbacks: dict[Future[Any], tuple[Callable[[Any], Any], bool]] = {}
         self.poll: Future[Any] | None = None
         self.closing = False
+        self.draining = False
         self.results = QTimer(self)
         self.results.setInterval(25)
         self.results.timeout.connect(self.collect)
@@ -114,12 +115,14 @@ class Window(QMainWindow):
                 self.statusBar().showMessage(self.t('Очередь занята', 'Background queue is busy'), 5000)
             return None
         self.callbacks[future] = (callback, quiet)
-        self.results.start()
+        if not self.draining:
+            self.results.start()
         return future
 
     @Slot()
     def collect(self) -> None:
         self.results.stop()
+        self.draining = True
         try:
             for future in tuple(self.callbacks):
                 if self.closing or not future.done():
@@ -133,6 +136,7 @@ class Window(QMainWindow):
                     if not quiet:
                         self.error(str(exc))
         finally:
+            self.draining = False
             if self.callbacks and not self.closing:
                 self.results.start()
 
