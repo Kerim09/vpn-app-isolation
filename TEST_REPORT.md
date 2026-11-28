@@ -5,12 +5,16 @@ Statuses: **PASS / FAIL / BLOCKED / NOT RUN**. Implemented code and injected tes
 ## Current evidence
 
 - **PASS, local:** 41 post-build unit/package tests; Python/shell/XML/desktop and tracked credential checks (36 Python files); Qt offscreen startup; current .run --help/--check/--dry-run; DEB/.run build and SHA256SUMS verification. Python wheel version 0.1.1 was also built unprivileged earlier in this continuation. No working-host network/launcher changes.
-- **PASS, actual private kernel:** 62 cases in Ubuntu 24.04 ephemeral VM, commit b8f1bda8a516edc95ce483de9a716b9d6d36f0a1, [Actions 46126298213](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46126298213). Both jobs PASS, including 41 post-build tests, exact package build and offscreen GUI.
+- **PASS, actual private kernel:** 62 cases in Ubuntu 24.04 ephemeral VM, release-source commit 5246abdc102d457deaf26cda8936ef7e2361cf1c, [Actions 46126537671](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46126537671). Both jobs PASS, including 41 post-build tests, exact package build and offscreen GUI.
 - Private kernel cases cover no main-table fallback, UFW permissions/idempotence/removal/reload/disable, direct TCP/UDP with host VPN default, established streams under revoke/reload/forced virtual route, exact IPv6 drop counters, controlled AF_PACKET positive/zero-isolated-payload observations, real libc DNS queries/failure/recovery with controlled peers, unmasked/masked broker controls and credential/capability drop.
 - Ownership cases perform a real namespace bind rebind, reject stale child inode and restore the binding. The final-route fault is injected and must yield ERROR.
 - Fresh nested Engine lab invokes actual ensure/reconcile/block/reuse with real UFW/kernel operations and packets. It checks first startup, unchanged host default, isolated-only IPv6 disable, UFW off/recovery, changed/incomplete ownership refusal, DNS/NSS readability after UID drop under daemon umask 0077, and pinned unprivileged diagnostics. **Only physical discovery is injected** because synthetic veth is not real hardware. DNS/NSS mount setup is a trusted per-child fixture, not full installed NM integration.
 
 Exact sanitized case names, commit and job results: [ci-evidence-0.1.1.json](docs/ci-evidence-0.1.1.json). Raw runner logs remain ignored under .local; no owner routes, captures or journals are published. The evidence does not certify actual hardware, real VPN clients, live D-Bus authorization or MAX.
+
+## Published 0.1.1 assets
+
+**PASS:** [v0.1.1](https://github.com/Kerim09/vpn-app-isolation/releases/tag/v0.1.1) is published with draft=false/prerelease=true. All three uploaded sizes and SHA256 digests match the final local .run/DEB/SHA256SUMS. Exact tag source, successful CI and public asset hashes/URLs: [release-evidence-0.1.1.json](docs/release-evidence-0.1.1.json). Final local post-build tests and installer dry-run PASS. No actual host installation was performed. Prior v0.1.0 asset size/digests were rechecked unchanged.
 
 ## Failures found and corrected
 
@@ -86,6 +90,10 @@ Private namespace exit is the lab rollback; the actual installed lifecycle requi
 The topology uses synthetic veth and documentation-address local servers. UFW config/defaults are copied and bind-mounted privately; original host UFW files are not written. The runtime inspector probe explicitly stubs only UFW status; separate subsequent packet/lifecycle cases run actual UFW. UDP/53 echo proves transport, not real resolver correctness. There is no real VPN client, physical hardware, MAX or Plasma in this lab.
 
 Unit engine subprocesses, sysfs fixtures and in-process bus/Polkit are mocked. These prove Python validation/planning/API wiring, not real authorization/network success. Restart selection is unit-tested; actual MAX restart and detached-helper behavior are NOT RUN.
+
+## Published 0.1.1 assets
+
+**PASS:** [v0.1.1](https://github.com/Kerim09/vpn-app-isolation/releases/tag/v0.1.1) is published with draft=false/prerelease=true. All three uploaded sizes and SHA256 digests match the final local .run/DEB/SHA256SUMS. Exact tag source, successful CI and public asset hashes/URLs: [release-evidence-0.1.1.json](docs/release-evidence-0.1.1.json). Final local post-build tests and installer dry-run PASS. No actual host installation was performed. Prior v0.1.0 asset size/digests were rechecked unchanged.
 
 ## Failures found and corrected (retained evidence)
 

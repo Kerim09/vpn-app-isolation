@@ -12,8 +12,8 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 | 5 P1 | GUI/tray/singleton/themes/RU-EN/settings; depends 4 | Real source/bundled offscreen four-page GUI PASS; native Plasma/login NOT RUN |
 | 6 P0 | runtime/process/route/guard diagnostics/export; depends 3–5 | Real synthetic kernel inspector + export unit PASS; packet-capture monitoring/real transitions BLOCKED |
 | 7 P1 | install/update/remove/rollback/run/DEB/SHA; depends 6 | Build/protected payload/integrity/dry-run PASS; live lifecycle/rollback NOT RUN |
-| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | IN PROGRESS: 0.1.1 ownership/probe/DNS/first-FIB fixes PASS; 41 tests and 62 hosted kernel cases PASS including resolver/IPv6/streams/capture/fresh Engine/pinned diagnostics; final packaging/publication pending. Prior 0.1.0 19 kernel cases are historical; actual-system matrix BLOCKED/NOT RUN |
-| 9 P1 | public main/Actions/release; depends 8 readiness disclosure | PASS for experimental scope: public main, both CI jobs, published v0.1.0 prerelease and verified assets |
+| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | IN PROGRESS: 0.1.1 ownership/probe/DNS/first-FIB fixes PASS; 41 tests and 62 hosted kernel cases PASS including resolver/IPv6/streams/capture/fresh Engine/pinned diagnostics; final packaging/publication PASS. Prior 0.1.0 19 kernel cases are historical; actual-system matrix BLOCKED/NOT RUN |
+| 9 P1 | public main/Actions/release; depends 8 readiness disclosure | PASS for experimental scope: public main, both CI jobs, published v0.1.0 / v0.1.1 prereleases and verified assets |
 
 ## Remaining work before stable
 
@@ -35,4 +35,5 @@ Next: execute mandatory VM matrix on actual Plasma/MAX/physical uplinks. Stable 
 - PASS: real libc resolver/NSS/broker-mask extension, positive peer and unmasked desktop-UID controls (49 cases, run 46124248188).
 - PASS: fresh actual Engine lifecycle in a second nested private namespace (run 46125028127, 60 cases).
 - PASS: pinned unprivileged diagnostics, DNS/NSS reads under daemon umask and normalized installer payload (run 46126298213; 41 tests / 62 kernel cases).
-- Next: publish corrected 0.1.1 prerelease, then actual hardware/MAX/installed-service acceptance in a separate target VM.
+- PASS: v0.1.1 prerelease published at 5246abd; final CI 46126537671 PASS and all three asset digests verified.
+- Next: actual hardware/MAX/installed-service acceptance in a separate target VM.

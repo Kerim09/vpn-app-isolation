@@ -1,6 +1,6 @@
 # Project status — 2026-11-28
 
-Version: **0.1.1 experimental patch**, not stable. Current stage: **8 — security hardening / mandatory system acceptance**, IN PROGRESS. Stage 9 publication is allowed only as prerelease. Existing published v0.1.0 tag/assets are preserved; v0.1.1 packaging/publication is the next operation.
+Version: **0.1.1 experimental patch**, not stable. Current stage: **8 — security hardening / mandatory system acceptance**, IN PROGRESS. Stage 9 publication is allowed only as prerelease. Published v0.1.1 is a prerelease at source/tag 5246abdc102d457deaf26cda8936ef7e2361cf1c; v0.1.0 tag/assets remain unchanged.
 
 ## Restored baseline and completed work
 
@@ -18,7 +18,7 @@ Changed components: networking/{engine,identity}, daemon/{diagnostics,service,la
 
 ## Actual verification
 
-Last fully CI-verified code commit: **b8f1bda8a516edc95ce483de9a716b9d6d36f0a1**. [Run 46126298213](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46126298213): both jobs PASS, **41 post-build tests and 62 actual private-kernel cases**, DEB/.run/checksums and offscreen Qt PASS. Local 41 tests, 36 Python source checks plus shell/XML/desktop/credential checks, build, checksums and install --check/--dry-run PASS. Python wheel metadata version 0.1.1 built earlier unprivileged. Evidence: docs/ci-evidence-0.1.1.json. Root test effects in ordinary unit/API tests are mocked; actual privileged effects occur only in the separate temporary VM lab.
+Last fully CI-verified code commit: **5246abdc102d457deaf26cda8936ef7e2361cf1c** (release source). [Run 46126537671](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46126537671): both jobs PASS, **41 post-build tests and 62 actual private-kernel cases**, DEB/.run/checksums and offscreen Qt PASS. Local 41 tests, 36 Python source checks plus shell/XML/desktop/credential checks, build, checksums and install --check/--dry-run PASS. Python wheel metadata version 0.1.1 built earlier unprivileged. Evidence: docs/ci-evidence-0.1.1.json. Root test effects in ordinary unit/API tests are mocked; actual privileged effects occur only in the separate temporary VM lab.
 
 Fresh-start integration exposed a real missing-table error at 062b679 (46124795657); guard remained closed. Fixed at b889f24 and retested successfully. Early Python 3.12 test nesting failure was fixed with ExitStack. No failed run is counted as successful acceptance.
 
@@ -34,7 +34,9 @@ Fresh-start integration exposed a real missing-table error at 062b679 (461247956
 
 Public repository: https://github.com/Kerim09/vpn-app-isolation, main, normal commits/pushes only. Owner Kerim09. No raw owner diagnostics/settings/credentials are tracked. v0.1.0 remains prerelease, source cd29d1a; its immutable historical evidence is separate.
 
-Next: commit the reconciled documentation/evidence, build exact final 0.1.1 assets, verify CI and publish a **v0.1.1 prerelease** with installer/DEB/SHA256SUMS. Then execute the mandatory real Plasma/MAX/physical/VPN matrix in a prepared target VM. Do not call the product stable or replace working MAX isolation.
+[v0.1.1 prerelease](https://github.com/Kerim09/vpn-app-isolation/releases/tag/v0.1.1) is published, draft=false/prerelease=true. All three assets match local size/SHA256; docs/release-evidence-0.1.1.json records public hashes, URLs and exact release source/CI. The following documentation-only commit records publication; it does not change release code or immutable tag/assets.
+
+Next: execute the mandatory real Plasma/MAX/physical/VPN matrix in a prepared target VM. Do not call the product stable or replace working MAX isolation.
 
 ```bash
 python3 scripts/check.py
