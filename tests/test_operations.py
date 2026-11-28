@@ -1,0 +1,89 @@
+import importlib.util
+import json
+import os
+from pathlib import Path
+from types import SimpleNamespace
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from vpn_app_isolation.common import IsolationError
+from vpn_app_isolation.launchers.desktop import Application,Overrides
+
+ROOT=Path(__file__).resolve().parents[1]
+def module(name,filename):
+    spec=importlib.util.spec_from_file_location(name,ROOT/'scripts'/filename)
+    value=importlib.util.module_from_spec(spec);spec.loader.exec_module(value);return value
+
+diag=module('diagnose_tool','diagnose.py')
+migration=module('migration_tool','migrate-max.py')
+
+
+class DiagnosticTests(unittest.TestCase):
+    def test_report_commands_are_observations_and_export_excludes_outputs(self):
+        calls=[]
+        def execute(args,**kwargs):
+            calls.append(args)
+            if args[0].endswith('busctl'):
+                return SimpleNamespace(returncode=0,stdout=json.dumps({'data':[json.dumps({'state':'BLOCKED','secret':'private'})]}),stderr='')
+            return SimpleNamespace(returncode=1,stdout='PRIVATE_TOPOLOGY',stderr='PRIVATE_PATH')
+        result=diag.collect(execute)
+        self.assertEqual(result['runtime_state'],'BLOCKED')
+        safe=json.dumps(diag.sanitized(result))
+        self.assertNotIn('PRIVATE',safe);self.assertNotIn('secret',safe)
+        for c in calls:
+            self.assertFalse(set(c)&{'restart','start','stop','enable','disable','add','delete','flush','exec','reset'})
+        self.assertEqual(result['packet_acceptance'],'NOT RUN')
+
+    def test_report_is_exclusive_and_private(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/'report.json'
+            diag.write_report(target,{'read_only':True})
+            self.assertEqual(target.stat().st_mode&0o777,0o600)
+            with self.assertRaises(FileExistsError):diag.write_report(target,{})
+
+
+class MigrationTests(unittest.TestCase):
+    def fixture(self,base):
+        desktop=base/'installed.desktop';desktop.write_text('[Desktop Entry]\nType=Application\nName=MAX fixture\nExec=/usr/bin/true %U\nDBusActivatable=true\n')
+        app=Application('a'*24,'MAX fixture','/usr/bin/true',['%U'],{},str(desktop),'max.desktop','','DEB/native',True,'')
+        manager=Overrides(base/'applications',base/'overrides')
+        manager.data.mkdir();target=manager.data/app.desktop_id
+        target.write_text('original legacy user override\n');target.chmod(0o600)
+        report={'schema':1,'uid':os.getuid(),'applications':[app.json()],'legacy_units':[]}
+        health={'state':'ACTIVE','app_processes':{app.id:[{'protected':True}]},'apps':{app.id:app.json()}}
+        return app,manager,target,report,health
+
+    def test_backup_apply_rollback_preserves_bytes_mode_and_is_retryable(self):
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);app,manager,target,report,health=self.fixture(base)
+            original=target.read_bytes()
+            with patch.object(migration,'inventory',return_value=report),patch.object(migration,'Overrides',return_value=manager),patch.object(migration,'discover',return_value=[app]),patch.object(migration,'Client',return_value=SimpleNamespace(status=lambda:health)):
+                migration.transaction(base/'backup','backup')
+                self.assertEqual(target.read_bytes(),original)
+                migration.transaction(base/'backup','apply')
+                self.assertIn('DBusActivatable=false',target.read_text())
+                migration.transaction(base/'backup','apply')
+                migration.transaction(base/'backup','rollback')
+                migration.transaction(base/'backup','rollback')
+                self.assertEqual(target.read_bytes(),original)
+                self.assertEqual(target.stat().st_mode&0o777,0o600)
+
+    def test_legacy_conflict_refuses_apply_without_mutation(self):
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);app,manager,target,report,health=self.fixture(base)
+            original=target.read_bytes()
+            with patch.object(migration,'inventory',return_value=report),patch.object(migration,'Overrides',return_value=manager):
+                migration.transaction(base/'backup','backup')
+                report['legacy_units']=[{'active':True}]
+                with self.assertRaisesRegex(IsolationError,'Legacy service active'):
+                    migration.transaction(base/'backup','apply')
+                self.assertEqual(target.read_bytes(),original)
+
+    def test_missing_override_and_modified_original_backup_refuse_false_success(self):
+        with tempfile.TemporaryDirectory() as d:
+            app,manager,target,report,health=self.fixture(Path(d))
+            manager.enable(app);target.unlink()
+            with self.assertRaisesRegex(IsolationError,'missing or changed'):manager.enable(app)
+            (manager.state/app.id/'original.desktop').write_text('tampered')
+            with self.assertRaisesRegex(IsolationError,'backup changed'):manager.disable(app.id)

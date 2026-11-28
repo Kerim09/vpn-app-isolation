@@ -31,6 +31,11 @@ def staging(record: dict[str, Any]) -> str:
     return 'vai-t'+record['token'][:20]
 
 
+def staging_link(record: dict[str, Any]) -> str:
+    owner(record)
+    return "vt"+record["token"][:12]
+
+
 @contextmanager
 def locked(state: Path) -> Iterator[None]:
     state.mkdir(parents=True,mode=0o700,exist_ok=True)
@@ -56,7 +61,10 @@ def cleanup(engine: Any, record: dict[str, Any], *, keep_dns: bool = False) -> N
         raise IsolationError('Legacy partial runtime lacks ownership proof; refusing deletion')
     names=[NS,staging(record)] if modern else [NS]
     links=json.loads(execute(['/usr/sbin/ip','-j','-d','link','show']))
-    link=next((x for x in links if x['ifname']==VETH),None)
+    candidates=[x for x in links if x['ifname'] in ({VETH,staging_link(record)} if modern else {VETH})]
+    if len(candidates)>1:
+        raise IsolationError('Both staging and published veth exist; conflict')
+    link=candidates[0] if candidates else None
     tables=json.loads(execute(['/usr/sbin/nft','-j','list','ruleset']))['nftables']
     table=next((x['table'] for x in tables if x.get('table',{}).get('name')==NFT_TABLE and x['table'].get('family')=='inet'),None)
     same_boot=record.get('boot')==current_boot
@@ -81,11 +89,12 @@ def cleanup(engine: Any, record: dict[str, Any], *, keep_dns: bool = False) -> N
     if link:
         if not same_boot or link.get('linkinfo',{}).get('info_kind')!='veth':
             raise IsolationError('Veth type/boot conflict')
-        if modern and link.get('ifalias')!=label:
+        temporary_link=modern and link['ifname']==staging_link(record)
+        if modern and link.get('ifalias')!=label and not (temporary_link and not link.get('ifalias')):
             raise IsolationError('Veth ownership differs; refusing deletion')
         if record.get('veth_index') is not None and link['ifindex']!=record['veth_index']:
             raise IsolationError('Veth index changed')
-        execute(['/usr/sbin/ip','link','set',VETH,'down'])
+        execute(['/usr/sbin/ip','link','set',link['ifname'],'down'])
     elif any(x['ifname']==PEER for x in links):
         raise IsolationError('Orphan peer without owned host veth; refusing adoption')
     bindings=[]
@@ -137,7 +146,7 @@ def cleanup(engine: Any, record: dict[str, Any], *, keep_dns: bool = False) -> N
         raise IsolationError('Foreign route in reserved table')
     # Every remaining destructive operation is idempotent after a crash.
     if link:
-        execute(['/usr/sbin/ip','link','delete',VETH])
+        execute(['/usr/sbin/ip','link','delete',link['ifname']])
     for name,mounted in bindings:
         if mounted:
             execute(['/usr/sbin/ip','netns','delete',name])

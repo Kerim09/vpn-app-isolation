@@ -14,7 +14,7 @@ from ..common import (APP, HOST, NFT_TABLE, NS, PEER, PREF, STATE, SUBNET,
 from ..firewall.rules import guard_create, guard_update, ufw_permission
 from .discovery import Uplink, discover
 from .identity import require_identity, runtime_identity
-from .recovery import cleanup, locked, owner, staging
+from .recovery import cleanup, locked, owner, staging, staging_link
 
 
 def write_namespace_file(path: Path, content: str) -> None:
@@ -126,7 +126,7 @@ class Engine:
             self._check_free()
             record = {"schema": 2, "phase": "creating", "ufw": saved_ufw,
                       "boot": boot, "token": uuid.uuid4().hex}
-            if (Path("/run/netns") / staging(record)).exists():
+            if (Path("/run/netns") / staging(record)).exists() or any(x["ifname"] == staging_link(record) for x in json.loads(self.run(["/usr/sbin/ip", "-j", "link", "show"]))):
                 raise IsolationError("Random staging identifier collision; no changes made")
             atomic_json(self.marker, record)
             self.run(["/usr/sbin/nft", "-f", "-"], data=guard_create(owner(record)))
@@ -140,7 +140,10 @@ class Engine:
             fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
             os.close(fd)
             self.run(["/usr/bin/mount", "--bind", str(Path("/run/netns") / temporary), str(target)])
-            self.run(["/usr/sbin/ip", "link", "add", "name", VETH, "alias", owner(record), "type", "veth", "peer", "name", PEER])
+            temporary_link = staging_link(record)
+            self.run(["/usr/sbin/ip", "link", "add", "name", temporary_link, "type", "veth", "peer", "name", PEER])
+            self.run(["/usr/sbin/ip", "link", "set", temporary_link, "alias", owner(record)])
+            self.run(["/usr/sbin/ip", "link", "set", temporary_link, "name", VETH])
             self.run(["/usr/sbin/ip", "link", "set", PEER, "netns", NS])
             self.run(["/usr/sbin/ip", "address", "add", HOST + "/30", "dev", VETH])
             self.run(["/usr/sbin/ip", "netns", "exec", NS, "/usr/sbin/sysctl", "-qw", "net.ipv6.conf.all.disable_ipv6=1", "net.ipv6.conf.default.disable_ipv6=1"])

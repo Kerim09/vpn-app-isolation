@@ -21,12 +21,13 @@ def runtime_identity(execute: Callable[..., str] = run) -> dict[str, str | int]:
     if namespace.is_symlink():
         raise IsolationError("Named namespace must not be a symlink")
     return {"boot": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
-            "veth_index": links[0]["ifindex"], "namespace_inode": namespace.stat().st_ino}
+            "veth_index": links[0]["ifindex"], "veth_alias": links[0].get("ifalias", ""), "namespace_inode": namespace.stat().st_ino}
 
 
 def matches_identity(record: dict[str, Any], actual: dict[str, Any]) -> bool:
     return (isinstance(record, dict) and type(record.get("schema")) is int
             and record["schema"] in {1, 2} and record.get("phase") == "ready"
+            and (record["schema"] == 1 or actual.get("veth_alias") == "vpn-app-isolation:"+str(record.get("token", "")))
             and isinstance(record.get("boot"), str) and record["boot"] == actual["boot"]
             and all(type(record.get(key)) is int and record[key] > 0
                     and record[key] == actual[key] for key in ("veth_index", "namespace_inode")))

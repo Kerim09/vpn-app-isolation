@@ -12,3 +12,5 @@ Local QEMU/KVM: qemu/virsh not installed, /dev/kvm absent, all capabilities zero
 Next: run/fix real recovery CI, add automatic uplink/proxy/IPC/lifecycle cases, diagnostic and MAX migration plan/rollback tools, final review, package and publish 0.1.2 prerelease only after available checks. Actual MAX/physical/Plasma acceptance remains BLOCKED/NOT RUN. No secret/raw owner evidence tracked.
 
 Commands: python3 scripts/check.py; python3 scripts/build.py; PYTHONPATH=src python3 -m unittest discover -s tests -v; gh run list --limit 5. Only in a disposable reviewed VM: sudo ./scripts/vm-kernel-test.sh --disposable-vm.
+
+Latest: diagnostic and user-only staged MAX handover scripts implemented and read-only modes actually run locally, private output ignored. Override restoration now checks missing/changed overrides and original backup hashes/modes. Actual first hosted recovery exposed veth-create alias behavior; corrected staging/tag/rename and expanded identity proof. Booted container preparation/boot succeeded; preflight mount detection corrected, installed lifecycle recheck pending.

@@ -154,7 +154,13 @@ class Overrides:
         backup = self.state/app.id
         backup.mkdir(parents=True, exist_ok=True, mode=0o700)
         manifest = backup/"manifest.json"
+        if target.is_symlink():
+            raise IsolationError("Symlink desktop override requires manual review")
         if manifest.exists():
+            import json
+            saved = json.loads(manifest.read_text())
+            if not target.exists() or hashlib.sha256(target.read_bytes()).hexdigest() != saved["sha256"]:
+                raise IsolationError("Existing override is missing or changed; restore before retry")
             return
         self.data.mkdir(parents=True, exist_ok=True)
         original = target.read_bytes() if target.exists() else None
@@ -179,7 +185,9 @@ class Overrides:
         parser.write(buffer, space_around_delimiters=False)
         content = buffer.getvalue()
         atomic_json(manifest, {"desktop_id": app.desktop_id, "had_override": original is not None,
-                               "sha256": hashlib.sha256(content.encode()).hexdigest()})
+                               "sha256": hashlib.sha256(content.encode()).hexdigest(),
+                               "original_sha256": hashlib.sha256(original).hexdigest() if original is not None else None,
+                               "original_mode": target.stat().st_mode & 0o777 if target.exists() else None})
         target.write_text(content)
         target.chmod(0o644)
 
@@ -195,10 +203,16 @@ class Overrides:
         if Path(name).name != name:
             raise IsolationError("Invalid saved desktop identifier")
         target = self.data/name
+        if target.is_symlink():
+            raise IsolationError("Symlink desktop override requires manual review")
         if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() != record["sha256"]:
             raise IsolationError("Desktop override changed externally; restore manually from local backup")
         if record["had_override"]:
-            target.write_bytes((backup/"original.desktop").read_bytes())
+            original = (backup/"original.desktop").read_bytes()
+            if record.get("original_sha256") and hashlib.sha256(original).hexdigest() != record["original_sha256"]:
+                raise IsolationError("Original desktop backup changed; refusing restoration")
+            target.write_bytes(original)
+            target.chmod(record.get("original_mode") or 0o644)
         else:
             target.unlink(missing_ok=True)
         shutil.rmtree(backup)

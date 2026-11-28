@@ -36,9 +36,20 @@ def remove() -> None:
 
 
 def main() -> None:
-    if sys.argv[1:] != ['remove']:
-        raise SystemExit('Usage: vai-maintenance remove (package manager only)')
+    if os.geteuid() != 0:
+        raise SystemExit("Root package maintenance only")
+    if sys.argv[1:] not in (["remove"], ["block"]):
+        raise SystemExit("Usage: vai-maintenance remove|block (service/package manager only)")
     try:
-        remove()
+        if sys.argv[1] == "remove":
+            remove()
+        else:
+            engine = Engine()
+            try:
+                engine.block()
+            except IsolationError:
+                if engine.marker.exists():
+                    raise
+                engine.quarantine()
     except (IsolationError, OSError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc

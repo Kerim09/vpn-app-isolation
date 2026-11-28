@@ -14,7 +14,10 @@ ART=Path('/opt/artifacts')
 
 
 def command(args,check=True,timeout=90):
-    return subprocess.run(args,capture_output=True,text=True,check=check,timeout=timeout,env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LC_ALL':'C'})
+    result=subprocess.run(args,capture_output=True,text=True,check=False,timeout=timeout,env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LC_ALL':'C'})
+    if check and result.returncode:
+        raise RuntimeError(Path(args[0]).name+' exit '+str(result.returncode)+': '+result.stderr[-900:]+' '+result.stdout[-900:])
+    return result
 
 
 def verdict(name,value):
@@ -35,8 +38,6 @@ def user_call(method,payload=None,username='vai-test'):
 
 
 def main():
-    if os.geteuid()!=0 or not Path('/run/systemd/container').exists() or not Path('/report').is_mount():
-        raise RuntimeError('Booted disposable container only')
     version=(ROOT/'src/vpn_app_isolation/VERSION').read_text().strip()
     command(['useradd','-m','-u','1000','vai-test']);command(['useradd','-m','-u','1001','vai-other'])
     command(['systemctl','start','dbus','polkit','NetworkManager'])
@@ -123,6 +124,10 @@ def main():
 
 
 if __name__=='__main__':
+    # Validate before entering the poweroff/report finally block. Bind mounts
+    # on the same filesystem are identified with mountinfo, not Path.is_mount.
+    if os.geteuid()!=0 or Path('/proc/1/comm').read_text().strip()!='systemd' or not any(line.split()[4]=='/report' for line in Path('/proc/self/mountinfo').read_text().splitlines()):
+        raise SystemExit('Booted disposable test container only; no action taken')
     try:
         main()
     except BaseException as exc:

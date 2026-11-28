@@ -128,7 +128,6 @@ while True:
                     verdict('restart rejects changed ownership before connectivity',rejected and inspect(restarted,0)['state']=='ERROR' and not packet())
                     latest=json.loads(restarted.marker.read_text())
                     atomic_json(restarted.marker,{**latest,**record,'ufw':['engine-eth'],'phase':'creating'})
-                    print('OWNERSHIP DEBUG',run(['/usr/sbin/ip','-j','-d','link','show','dev','vai-host']),file=sys.stderr,flush=True)
                     rejected = False
                     try:
                         restarted.ensure(config)
