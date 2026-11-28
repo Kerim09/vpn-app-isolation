@@ -100,6 +100,9 @@ class Engine:
             raise IsolationError("Reserved namespace/interface/table/rule conflict; no changes made")
         if not creating:
             return
+        # An explicit remote private aggregate may contain real destinations.
+        # Do not shadow it with our connected /30 merely because it is broader.
+        # Broad public/split-default VPN routes remain eligible for coexistence.
         subnet = ipaddress.ip_network(SUBNET)
         for route in routes:
             dst = route.get("dst", "default")
@@ -109,7 +112,8 @@ class Engine:
                 network = ipaddress.ip_network(dst, strict=False)
             except ValueError:
                 continue
-            if network.overlaps(subnet) and (route.get("scope") == "link" or network.prefixlen >= subnet.prefixlen):
+            if network.overlaps(subnet) and (route.get("scope") == "link" or network.prefixlen >= subnet.prefixlen
+                or network.subnet_of(ipaddress.ip_network("10.0.0.0/8"))):
                 raise IsolationError("Isolation subnet overlaps an existing route; no changes made")
 
     def ensure(self, config: dict[str, Any]) -> None:

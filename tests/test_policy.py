@@ -146,3 +146,21 @@ class FreshRoutingTableTests(unittest.TestCase):
         self.assertTrue(flushed)
         self.assertIsNone(engine.active)
         self.assertEqual(engine.last_error,'No verified physical default route')
+
+
+class PrivateAggregateConflictTests(unittest.TestCase):
+    def test_explicit_remote_private_pool_cannot_be_shadowed_by_owned_subnet(self):
+        for destination,conflict in [('10.0.0.0/8',True),('10.203.0.0/16',True),('0.0.0.0/1',False),('128.0.0.0/1',False)]:
+            with self.subTest(destination=destination),tempfile.TemporaryDirectory() as directory:
+                calls=[]
+                def execute(command,**kwargs):
+                    calls.append(command)
+                    if command[0].endswith('ufw') or command[1:]==['netns','list']:return ''
+                    if command[0].endswith('nft'):return '{"nftables":[]}'
+                    if 'route' in command:return json.dumps([{'dst':destination,'table':254,'scope':'global','dev':'foreign-vpn','gateway':'192.0.2.1'}])
+                    return '[]'
+                engine=Engine(Path(directory),execute,namespace_root=Path(directory)/'netns')
+                if conflict:
+                    with self.assertRaisesRegex(IsolationError,'subnet overlaps'):engine._check_free()
+                else:engine._check_free()
+                self.assertFalse(any(set(command)&{'add','delete','flush','replace','set'} for command in calls))

@@ -142,6 +142,15 @@ while True:
                     uplink_checks(restarted,config,verdict)
                     from ipc_lab import ipc_checks
                     ipc_checks(restarted,config,verdict,root)
+                    run(['/usr/sbin/ip','route','add','10.0.0.0/8','via','192.0.2.1','dev','engine-eth'])
+                    try:
+                        routes_before=run(['/usr/sbin/ip','-j','route','show','table','main'])
+                        rejected=False
+                        try:restarted.ensure(config)
+                        except IsolationError:rejected=True
+                        verdict('remote private aggregate refuses subnet allocation without changing main routes',rejected and not restarted.marker.exists() and not Path('/run/netns/'+NS).exists() and routes_before==run(['/usr/sbin/ip','-j','route','show','table','main']))
+                    finally:
+                        run(['/usr/sbin/ip','route','delete','10.0.0.0/8','via','192.0.2.1','dev','engine-eth'])
             finally:
                 run(['/usr/bin/umount','/etc/default/ufw'])
                 run(['/usr/bin/umount','/etc/ufw'])

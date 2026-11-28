@@ -5,6 +5,7 @@
 ## Recovery and privileged-path fixes
 
 - Replace manual-only partial creation handling with durable schema-2 write-ahead intent, random staging namespace, recorded inode before publication and staged/tagged veth publication. Actual kernel tests showed alias-on-create was not retained; tag explicitly before renaming the link.
+- Refuse subnet allocation over an explicit remote private aggregate, preserving other applications’ main routes.
 - Validate boot/owner tags/inodes, process absence, exact rules, route scope and DNS tree before rolling back an incomplete attempt. Retry creation and teardown idempotently; serialize network mutations and fsync journal parent directories. Foreign replacements refuse adoption/deletion.
 - Quarantine a positively owned veth on corrupted journal/guard. Preflight teardown before restoring ordinary launchers; a live namespace process prevents removal. Legacy ready state remains supported; unidentifiable legacy partial state cannot safely be adopted.
 - Keep a kernel-only stop revocation before the fixed Python helper, including partial-package/broken-helper failure. Retain the guard until owned packet paths are severed.

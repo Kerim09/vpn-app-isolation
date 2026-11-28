@@ -56,3 +56,5 @@ Explicit migration prepare is a separate authorized enrollment step: it may crea
 Diagnostic service properties use busctl --auto-start=no for the manager, NM and resolved; static resolver/NSS files are read locally. No status query is allowed to start an inactive networking service. Raw resolver/process/address data stays in local0600 output; the sanitized export discards it.
 
 Executable-format inspection opens nonblocking/no-follow and checks the opened descriptor is regular before reading its bounded header. A user-controlled replacement with a FIFO is rejected without blocking the privileged event loop; executable code still runs only after permanent drop. This does not promise malicious same-UID IPC confinement.
+
+Before allocating the fixed10.203.254.0/30, explicit remote10/8 or narrower private aggregates are conflicts even when less specific than /30. Otherwise the new connected route could shadow another application’s remote private destination. Broad public split-default VPN routes are not treated as explicit private address allocations. Creation refuses before mutating network state.

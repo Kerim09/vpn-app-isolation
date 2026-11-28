@@ -51,3 +51,5 @@ A custom filesystem Unix relay **does forward a real private-WAN response outsid
 Reproduce with scripts/check.py, scripts/build.py, ordinary unittest, installer --check/--dry-run and SHA256SUMS. Root kernel lab is **disposable VM only**: `sudo ./scripts/vm-kernel-test.sh --disposable-vm`. Installed lifecycle CI boots its own rootfs with private network and no owner configuration mounts. Actual native GUI probe is opt-in; docs/TESTING.md. Safe real-Ubuntu commands/rollback: docs/ACCEPTANCE_UBUNTU.md. Migration never changes old networking: docs/MIGRATION_MAX.md.
 
 Historical immutable prerelease evidence: docs/ci-evidence-0.1.1.json / docs/release-evidence-0.1.1.json and docs/ci-evidence.json / docs/release-evidence.json. No current stable or actual MAX-isolation claim is made.
+
+Final local review checkpoint:59 exact-artifact tests PASS/no skips,47 Python/source checks PASS. Added actual FIFO descriptor negative (bounded two-second subprocess), explicit remote private aggregate/split-default unit cases, and a real-kernel no-main-route-change conflict case awaiting hosted execution. Previous CI57/154/46 is historical until that final recheck.
