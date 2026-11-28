@@ -8,7 +8,7 @@
 - Validate boot/owner tags/inodes, process absence, exact rules, route scope and DNS tree before rolling back an incomplete attempt. Retry creation and teardown idempotently; serialize network mutations and fsync journal parent directories. Foreign replacements refuse adoption/deletion.
 - Quarantine a positively owned veth on corrupted journal/guard. Preflight teardown before restoring ordinary launchers; a live namespace process prevents removal. Legacy ready state remains supported; unidentifiable legacy partial state cannot safely be adopted.
 - Keep a kernel-only stop revocation before the fixed Python helper, including partial-package/broken-helper failure. Retain the guard until owned packet paths are severed.
-- Refuse symlink/hardlink/unprotected DNS/NSS sources before truncation. Preserve public bind-source readability after UID drop. Validate launcher list/boolean input shapes; keep permanent credential/capability drop and namespace pin. Polkit proxy follows authority restart.
+- Refuse symlink/hardlink/unprotected DNS/NSS sources before truncation. Preserve public bind-source readability after UID drop. Validate launcher list/boolean input shapes and reject executable-to-FIFO replacement with nonblocking descriptor inspection; keep permanent credential/capability drop and namespace pin. Polkit proxy follows authority restart.
 
 ## Installation and support tools
 

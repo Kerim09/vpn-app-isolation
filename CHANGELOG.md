@@ -2,6 +2,7 @@
 
 ## 0.1.2 — 2026-11-28 (experimental prerelease)
 - Fix missing GUI system dependencies on clean Ubuntu; canonical library manifest and package metadata verification.
+- Reject executable-to-FIFO replacement during privileged format inspection using bounded descriptor validation.
 - Harden invalid DEB/extra-option checks, root rollback path ownership, strict launcher input, kernel-only stop fallback and explicit purge.
 - Add native-system MAX preparation for shadowed desktop entries, tracked enrollment rollback and legacy-preserving conflict checks.
 - Journaled, ownership-checked partial creation rollback/retry; idempotent removal, operation locking, durable state and damaged-runtime quarantine.

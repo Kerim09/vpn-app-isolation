@@ -80,3 +80,17 @@ class LauncherInputShapeTests(unittest.TestCase):
             for value in ['file:///tmp/a',{},None]:
                 with self.assertRaises(IsolationError):
                     launch_command({},1000,value,{},namespace_inode=42)
+
+
+class ExecutableInspectionRaceTests(unittest.TestCase):
+    def test_replaced_fifo_is_refused_without_blocking_privileged_validation(self):
+        import os,subprocess,sys
+        with tempfile.TemporaryDirectory() as directory:
+            executable=Path(directory)/'fixture-executable'
+            os.mkfifo(executable,0o700)
+            source=Path(__file__).resolve().parents[1]/'src'
+            code='import sys;sys.path.insert(0,'+repr(str(source))+')\nfrom pathlib import Path\nfrom unittest.mock import patch\nfrom types import SimpleNamespace\nfrom vpn_app_isolation.daemon.launch import validate_app\nfrom vpn_app_isolation.common import IsolationError\n'
+            payload={'id':'a'*24,'name':'race fixture','executable':str(executable),'arguments':[],'environment':{},'desktop':'','desktop_id':'','icon':'','method':'manual','supported':True,'reason':''}
+            code+='with patch.object(Path,"is_file",return_value=True),patch("pwd.getpwuid",return_value=SimpleNamespace(pw_dir='+repr(directory)+')):\n try:validate_app('+repr(payload)+',1000)\n except IsolationError:sys.exit(0)\n sys.exit(3)\n'
+            result=subprocess.run([sys.executable,'-I','-c',code],capture_output=True,text=True,timeout=2)
+            self.assertEqual(result.returncode,0,result.stderr)
