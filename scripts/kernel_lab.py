@@ -2,6 +2,7 @@
 """Synthetic kernel integration lab. Uses private UFW files; does NOT certify physical NM or MAX."""
 from __future__ import annotations
 
+import ast
 import json
 import os
 from pathlib import Path
@@ -209,7 +210,17 @@ except OSError: pass
         restored = Path('/run/netns/'+NS).stat().st_ino == expected_inode
         results.append({'name':'original namespace binding restored after race test','status':'PASS' if restored else 'FAIL'})
         print(results[-1],flush=True)
-        print(json.dumps({'type':'synthetic-kernel-lab','checks':results,'ufw':'private synthetic topology only','MAX':'NOT RUN','physical_hardware':'NOT RUN'},indent=2))
+        nested = subprocess.run(['/usr/bin/unshare','--mount','--net','--pid','--fork','--mount-proc',
+            '/usr/bin/python3','-I',str(root/'scripts/engine_lab.py'),str(root)],capture_output=True,text=True,timeout=90)
+        nested_cases = []
+        for output in nested.stdout.splitlines():
+            if output.startswith("{'name':"):
+                case = ast.literal_eval(output);nested_cases.append(case);results.append(case);print(case,flush=True)
+        if nested.returncode or not nested_cases:
+            print(nested.stderr,flush=True)
+            results.append({'name':'fresh Engine lifecycle completed','status':'FAIL'})
+            print(results[-1],flush=True)
+        print(json.dumps({'type':'synthetic-kernel-lab' ,'checks':results,'ufw':'private synthetic topology only','MAX':'NOT RUN','physical_hardware':'NOT RUN'},indent=2))
         if any(item['status']=='FAIL' for item in results):
             raise SystemExit(1)
     finally:

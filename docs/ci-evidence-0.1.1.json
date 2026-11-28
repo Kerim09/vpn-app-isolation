@@ -1,16 +1,16 @@
 {
   "schema": 1,
   "version": "0.1.1",
-  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46123706051",
-  "commit": "180c239659d6c80ce3832f437710e3aa8a28a035",
-  "environment": "Ubuntu 24.04 ephemeral hosted VM; private net/mount/PID namespaces and UFW config",
+  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46124248188",
+  "commit": "6cec99f89be45d5efc12102ac26dfb0cb8fa23b7",
+  "environment": "Ubuntu 24.04 ephemeral VM, private mount/net/PID namespaces and UFW files",
   "jobs": [
     {
-      "name": "synthetic-kernel-lab",
+      "name": "test-build",
       "conclusion": "success"
     },
     {
-      "name": "test-build",
+      "name": "synthetic-kernel-lab",
       "conclusion": "success"
     }
   ],
@@ -61,6 +61,38 @@
     },
     {
       "name": "VPN packet capture positive control",
+      "status": "PASS"
+    },
+    {
+      "name": "outside DNS follows unchanged host VPN default",
+      "status": "PASS"
+    },
+    {
+      "name": "unmasked resolver broker reachable as desktop UID",
+      "status": "PASS"
+    },
+    {
+      "name": "real getaddrinfo resolves with known broker masked",
+      "status": "PASS"
+    },
+    {
+      "name": "controlled direct resolver received real libc query",
+      "status": "PASS"
+    },
+    {
+      "name": "closed guard blocks real libc DNS resolution",
+      "status": "PASS"
+    },
+    {
+      "name": "unknown VPN route blocks real libc DNS resolution",
+      "status": "PASS"
+    },
+    {
+      "name": "controlled VPN resolver receives no isolated query",
+      "status": "PASS"
+    },
+    {
+      "name": "real libc DNS recovers on allowed physical egress",
       "status": "PASS"
     },
     {
@@ -181,9 +213,9 @@
     }
   ],
   "limits": [
-    "Synthetic veth not physical Wi-Fi/Ethernet",
+    "Synthetic veth, not physical Wi-Fi/Ethernet",
     "No actual MAX/Plasma/VPN client",
-    "DNS transport only in this run; libc resolver tests pending",
-    "Captured payload stays in memory; only verdicts exported"
+    "Resolver uses per-child private bind fixture; full Engine/NM lifecycle not yet certified",
+    "Raw captured frames never exported"
   ]
 }

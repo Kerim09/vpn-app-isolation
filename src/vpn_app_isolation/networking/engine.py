@@ -14,7 +14,9 @@ from .identity import require_identity, runtime_identity
 
 
 class Engine:
-    def __init__(self, state: Path = STATE, execute: Callable[..., str] = run):
+    def __init__(self, state: Path = STATE, execute: Callable[..., str] = run, *, namespace_root: Path = Path("/etc/netns")):
+        # Internal dependency injection for private tests; no D-Bus/config input.
+        self.namespace_root = namespace_root
         self.state = state
         self.run = execute
         self.active: Uplink | None = None
@@ -36,7 +38,7 @@ class Engine:
         tables = json.loads(self.run(["/usr/sbin/nft", "-j", "list", "ruleset"]))
         if any("flowtable" in item for item in tables["nftables"]):
             raise IsolationError("Flow offload present; isolation requires a reviewed flowtable exclusion")
-        if not self.marker.exists() and (Path("/etc/netns") / NS).exists():
+        if not self.marker.exists() and (self.namespace_root / NS).exists():
             raise IsolationError("Reserved per-netns configuration exists; refusing adoption")
         if (any(x["ifname"] in {VETH, PEER} for x in links)
             or any(x.split()[0] == NS for x in namespaces if x.split())
@@ -93,7 +95,7 @@ class Engine:
                 raise IsolationError("Runtime absent (possibly reboot); explicit owned-runtime recovery required")
             require_identity(value, self.run)
         self.block()
-        dns_dir = Path("/etc/netns") / NS
+        dns_dir = self.namespace_root / NS
         dns_dir.mkdir(parents=True, mode=0o755, exist_ok=True)
         (dns_dir / "resolv.conf").write_text("".join(f"nameserver {x}\n" for x in config["dns"]) + "options timeout:2 attempts:2\n")
         nss = Path("/etc/nsswitch.conf").read_text().splitlines()

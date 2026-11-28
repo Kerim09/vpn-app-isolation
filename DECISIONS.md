@@ -32,3 +32,6 @@ Initialize every required health check to false and treat any observation failur
 
 ## ADR-011 — one release version source
 `src/vpn_app_isolation/VERSION` feeds runtime, setuptools metadata, DEB builder, self-extractor and installer selection. The payload includes that version. Tests select only artifacts for the current version and compare packaged source to the working source; old 0.1.0 artifacts cannot count as verification of 0.1.1. Existing published tags/assets are immutable.
+
+## ADR-012 — test the Engine itself without touching host configuration
+Earlier lab cases assembled the network using the same primitives but did not execute Engine.ensure/reconcile. A nested private lab now exercises that orchestration against real kernel/UFW operations. The Engine accepts a trusted constructor-only namespace_root for DNS file output in tests; production default remains /etc/netns and no GUI/D-Bus/config field can select a root path. Physical discovery alone is injected because synthetic veth cannot honestly be classified as hardware. This evidence is distinct from complete installed-service acceptance.

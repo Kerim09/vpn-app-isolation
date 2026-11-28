@@ -1,7 +1,8 @@
 # Changelog
 
 ## 0.1.1 — unreleased experimental patch
-- Add controlled real getaddrinfo/NSS tests through private resolver binds, drop-credential broker masks, DNS failure/recovery and VPN-side query observation; pending hosted execution.
+- Add a fresh actual Engine lifecycle lab with private UFW and temporary DNS config root; only physical discovery is injected. Results pending.
+- Add controlled real getaddrinfo/NSS tests through private resolver binds, drop-credential broker masks, DNS failure/recovery and VPN-side query observation; 49 actual kernel cases PASS in run 46124248188.
 - Extend private lab with persistent-flow transitions, IPv6 drop counters, a real in-memory VPN capture and outside-namespace positive controls; 41 kernel cases PASS in run 46123706051; real resolver extension pending.
 - Fixed false ACTIVE when the final route observation failed; incomplete observations now return ERROR.
 - Validate ready ownership, boot ID, live namespace inode and veth ifindex/type before runtime reuse and launch.

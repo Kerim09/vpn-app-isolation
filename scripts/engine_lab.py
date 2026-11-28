@@ -1,0 +1,127 @@
+#!/usr/bin/python3
+"""Fresh Engine lifecycle in a second, disposable nested kernel lab.
+
+Only physical discovery is injected (synthetic veth is intentionally not physical).
+All Engine kernel/UFW operations are real. DNS files use a trusted temporary root;
+resolver mounting itself is tested separately by resolver_lab. Never invoked on
+its own against the working host.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from unittest.mock import patch
+
+
+def main() -> None:
+    if os.geteuid()!=0 or os.getpid()!=1:
+        raise SystemExit('Nested disposable namespace lab only')
+    root = Path(sys.argv[1]).resolve()
+    sys.path.insert(0,str(root/'src'))
+    from vpn_app_isolation.common import NS, VETH, IsolationError, atomic_json, run
+    from vpn_app_isolation.daemon.diagnostics import inspect
+    from vpn_app_isolation.networking.discovery import Uplink
+    from vpn_app_isolation.networking.engine import Engine
+    run(['/usr/bin/mount','--make-rprivate','/'])
+    run(['/usr/bin/mount','-t','tmpfs','-o','mode=0755','tmpfs','/run'])
+    run(['/usr/sbin/ip','link','set','lo','up'])
+    run(['/usr/sbin/sysctl','-qw','net.ipv4.ip_forward=1'])
+    run(['/usr/sbin/ip','netns','add','engine-wan'])
+    run(['/usr/sbin/ip','-n','engine-wan','link','set','lo','up'])
+    run(['/usr/sbin/ip','link','add','engine-eth','type','veth','peer','name','engine-peer'])
+    run(['/usr/sbin/ip','link','set','engine-peer','netns','engine-wan'])
+    run(['/usr/sbin/ip','address','add','192.0.2.2/24','dev','engine-eth'])
+    run(['/usr/sbin/ip','link','set','engine-eth','up'])
+    run(['/usr/sbin/ip','-n','engine-wan','address','add','192.0.2.1/24','dev','engine-peer'])
+    run(['/usr/sbin/ip','-n','engine-wan','link','set','engine-peer','up'])
+    run(['/usr/sbin/ip','route','add','unreachable','default'])
+    index = json.loads(run(['/usr/sbin/ip','-j','link','show','dev','engine-eth']))[0]['ifindex']
+    up = Uplink('engine-eth',index,'ethernet','192.0.2.2','192.0.2.0/24','192.0.2.1',100)
+    config = {'schema':1,'dns':['9.9.9.9'],'interfaces':[],'prefer':'metric','log_level':'INFO'}
+    results = []
+    def verdict(name: str, value: bool) -> None:
+        item = {'name':'Engine: '+name,'status':'PASS' if value else 'FAIL'}
+        results.append(item);print(item,flush=True)
+    def packet() -> bool:
+        code = '''import socket,sys
+try:
+ s=socket.create_connection(("192.0.2.1",18080),.5);data=s.recv(128);sys.exit(0 if data==b"engine-direct" else 1)
+except OSError: sys.exit(1)
+'''
+        return subprocess.run(['/usr/sbin/ip','netns','exec',NS,'/usr/bin/python3','-I','-c',code],capture_output=True,timeout=3).returncode==0
+    server_code = '''import socket
+s=socket.socket();s.bind(("0.0.0.0",18080));s.listen();print("READY",flush=True)
+while True:
+ c,a=s.accept();c.sendall(b"engine-direct");c.close()
+'''
+    server = subprocess.Popen(['/usr/sbin/ip','netns','exec','engine-wan','/usr/bin/python3','-I','-c',server_code],stdout=subprocess.PIPE)
+    try:
+        import select
+        if not select.select([server.stdout],[],[],3)[0] or server.stdout.readline().strip()!=b'READY':
+            raise RuntimeError('Engine gateway responder failed')
+        with tempfile.TemporaryDirectory(prefix='vai-engine-') as directory:
+            base = Path(directory)
+            shutil.copytree('/etc/ufw',base/'ufw')
+            shutil.copyfile('/etc/default/ufw',base/'defaults')
+            run(['/usr/bin/mount','--bind',str(base/'ufw'),'/etc/ufw'])
+            run(['/usr/bin/mount','--bind',str(base/'defaults'),'/etc/default/ufw'])
+            try:
+                run(['/usr/sbin/ufw','--force','enable'])
+                run(['/usr/sbin/ufw','default','deny','routed'])
+                before = run(['/usr/sbin/ip','-j','route','show','default','table','main'])
+                host_v6 = run(['/usr/sbin/sysctl','-n','net.ipv6.conf.all.disable_ipv6'])
+                with patch('vpn_app_isolation.networking.engine.discover',return_value=([up],[])):
+                    engine = Engine(base/'state',namespace_root=base/'netns-config')
+                    engine.ensure(config)
+                    record = json.loads(engine.marker.read_text())
+                    verdict('fresh ensure records exact ready ownership',record['phase']=='ready' and record['namespace_inode']==Path('/run/netns/'+NS).stat().st_ino)
+                    engine.reconcile(config)
+                    verdict('first reconciliation passes full live inspector',inspect(engine,0)['state']=='ACTIVE')
+                    verdict('first packet uses direct engine route',packet())
+                    verdict('host default route unchanged',before==run(['/usr/sbin/ip','-j','route','show','default','table','main']))
+                    v6 = run(['/usr/sbin/ip','netns','exec',NS,'/usr/sbin/sysctl','-n','net.ipv6.conf.all.disable_ipv6']).strip()
+                    verdict('IPv6 disabled only inside app namespace',v6=='1' and host_v6==run(['/usr/sbin/sysctl','-n','net.ipv6.conf.all.disable_ipv6']))
+                    engine.block()
+                    verdict('stop revocation blocks existing runtime',inspect(engine,0)['state']=='BLOCKED' and not packet())
+                    restarted = Engine(base/'state',namespace_root=base/'netns-config')
+                    restarted.ensure(config);restarted.reconcile(config)
+                    verdict('restart reuses exact namespace safely',inspect(restarted,0)['state']=='ACTIVE' and Path('/run/netns/'+NS).stat().st_ino==record['namespace_inode'] and packet())
+                    run(['/usr/sbin/ufw','--force','disable'])
+                    try:
+                        restarted.reconcile(config)
+                    except IsolationError:
+                        pass
+                    verdict('inactive UFW forces Engine closed',inspect(restarted,0)['state']=='BLOCKED' and not packet())
+                    run(['/usr/sbin/ufw','--force','enable']);restarted.reconcile(config)
+                    verdict('UFW restoration recovers Engine direct path',inspect(restarted,0)['state']=='ACTIVE' and packet())
+                    changed = {**record,'veth_index':record['veth_index']+1000}
+                    atomic_json(restarted.marker,changed)
+                    rejected = False
+                    try:
+                        restarted.ensure(config)
+                    except IsolationError:
+                        rejected = True
+                    verdict('restart rejects changed ownership before connectivity',rejected and inspect(restarted,0)['state']=='ERROR' and not packet())
+                    atomic_json(restarted.marker,{**record,'phase':'creating'})
+                    rejected = False
+                    try:
+                        restarted.ensure(config)
+                    except IsolationError:
+                        rejected = True
+                    verdict('incomplete creation remains closed',rejected and inspect(restarted,0)['state']=='ERROR' and not packet())
+            finally:
+                run(['/usr/bin/umount','/etc/default/ufw'])
+                run(['/usr/bin/umount','/etc/ufw'])
+        if any(item['status']=='FAIL' for item in results):
+            raise SystemExit(1)
+    finally:
+        server.terminate();server.wait(timeout=3);server.stdout.close()
+
+
+if __name__=='__main__':
+    main()
