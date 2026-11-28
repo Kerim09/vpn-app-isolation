@@ -2,9 +2,9 @@
 
 ## Current continuation milestone
 
-- **PASS:** 37 local tests after building the current-version DEB/.run. New negative cases cover final route probe failure, incomplete marker, wrong boot, replaced namespace/veth, failed offline identity observation, privileged child inode pin, D-Bus refusal/revocation and current-version artifact metadata/source bytes.
+- **PASS:** 41 local tests after building the current-version DEB/.run. New negative cases cover final route probe failure, incomplete marker, wrong boot, replaced namespace/veth, failed offline identity observation, privileged child inode pin, D-Bus refusal/revocation and current-version artifact metadata/source bytes.
 - **FAIL reproduced before fix:** five of the first six new diagnostic tests returned ACTIVE on failed route query or unverified ownership. The corrected tests pass; this is fault injection, not evidence of a host packet leak.
-- **PASS:** Python/shell/XML/desktop checks (33 Python files), offscreen GUI 0.1.1, installer --check/--dry-run, DEB build and unprivileged Python wheel metadata build 0.1.1.
+- **PASS:** Python/shell/XML/desktop checks (36 Python files), offscreen GUI 0.1.1, installer --check/--dry-run, DEB build and unprivileged Python wheel metadata build 0.1.1.
 - **PASS:** expanded hosted-kernel job in run 46122953589 (69a05b9), including actual namespace rebinding and child refusal.
 - **FAIL (corrected):** same run stopped before package build because Python 3.12 rejected too many statically nested context managers in the expanded mocked API test. Python 3.14 local tests passed. Replaced the test patch nest with ExitStack; follow-up run 46123399679 at 19b0d43 has both jobs PASS (37 post-build tests and 22 private-kernel cases). This is a test compatibility failure, not a passing package job.
 - **BLOCKED/NOT RUN:** working-host root/network/MAX/physical/Plasma and live package lifecycle acceptance. No working network or existing MAX isolation modified.
@@ -93,3 +93,9 @@ Next full Engine startup/reuse/stop/UFW-off/incomplete-state tests NOT RUN. They
 ## Fresh startup failure found (corrected code, recheck pending)
 
 Run 46124795657 / **062b679**: build/37 tests PASS; the existing 49 kernel cases PASS and fresh Engine.ensure PASS, but the first actual Engine.reconcile FAILed at `ip route flush table 42760` (exit 2): adding the policy rule had not created the FIB table. The old unit suite and manually assembled lab did not catch this first-use availability bug. The guard stayed closed; no permissive fallback occurred. Added idempotent unreachable-route materialization before flush and a missing-table regression. Corrected full lifecycle results pending.
+
+After the missing-FIB fix, [run 46125028127](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46125028127), **b889f24**, both jobs PASS: 38 post-build tests and **60 actual private-kernel cases**. All eleven fresh Engine lifecycle cases passed, including first packet, unchanged host default, namespace-only IPv6 disable, stop/reuse, UFW off/recovery, wrong ownership and incomplete-state refusal.
+
+Final review also found that Diagnostics did not stop at failed ownership checks. It now refuses unverified namespace data, and fixed ss/IPv6 tools run through the same inode-pinned credential-drop entrypoint as launch. New unit checks and a real nested-lab diagnostic invocation were added; final recheck pending. The installer tar also normalizes UID/GID/account/mode metadata and tests an exact release-file manifest, preventing build-account metadata or unrelated files in the payload.
+
+Code review found a second first-use availability issue: service umask 0077 made freshly written resolver/NSS sources mode 0600; per-netns bind mounts preserve that mode after UID drop. Reproduced with ordinary temporary files under umask 0077. The writer now explicitly uses 0644 for public resolver/NSS data while retaining its inode for live bind updates; state remains 0600/0700. Added unit regression and an actual nested-lab read test after drop under daemon-identical umask. The private fixture also creates public /run resolver-symlink parent directories explicitly; it never chmods the owner's /run. Final hosted results pending.

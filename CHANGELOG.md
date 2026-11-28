@@ -1,8 +1,11 @@
 # Changelog
 
 ## 0.1.1 — unreleased experimental patch
+- Keep app-visible resolver/NSS sources 0644 despite the daemon umask 0077; preserve their inode for mounted live updates and retain private state permissions.
+- Refuse namespace diagnostics on unverified ownership and run fixed tools through the pinned credential-drop entrypoint.
+- Normalize installer tar ownership/modes and verify an exact payload manifest; no build-account metadata is embedded.
 - Fix first-use reconciliation: materialize the owned FIB table with unreachable default before flush; the prior missing-table exit 2 kept fresh installations offline.
-- Add a fresh actual Engine lifecycle lab with private UFW and temporary DNS config root; only physical discovery is injected. Results pending.
+- Add a fresh actual Engine lifecycle lab with private UFW and temporary DNS config root; only physical discovery is injected. 60 actual kernel cases PASS after fixing first-use table creation.
 - Add controlled real getaddrinfo/NSS tests through private resolver binds, drop-credential broker masks, DNS failure/recovery and VPN-side query observation; 49 actual kernel cases PASS in run 46124248188.
 - Extend private lab with persistent-flow transitions, IPv6 drop counters, a real in-memory VPN capture and outside-namespace positive controls; 41 kernel cases PASS in run 46123706051; real resolver extension pending.
 - Fixed false ACTIVE when the final route observation failed; incomplete observations now return ERROR.

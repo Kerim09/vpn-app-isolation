@@ -38,3 +38,9 @@ Earlier lab cases assembled the network using the same primitives but did not ex
 
 ## ADR-013 — materialize the owned FIB before flushing it
 Actual fresh-start integration found that `ip rule add ... lookup` does not create an IPv4 FIB table, and flushing an absent table exits 2. Reconciliation now replaces an unreachable default first, then flushes/reinstalls the deny route. Egress guard is already empty throughout; terminal rule 101 prevents main fallback during the flush. This preserves the architecture and fixes first-install availability without weakening fail-closed.
+
+## ADR-014 — diagnostics share the pinned user entrypoint
+Namespace diagnostics must not dump a rebound/foreign namespace with root privileges. The D-Bus method now refuses unverified ownership and revokes egress. Its two fixed namespace tools (ss and IPv6 route read) use the same expected-inode check and permanent UID/capability drop as app launch. There is no caller-selected command or namespace. Host table/DNS reads remain fixed-path and are permitted only after ownership verification.
+
+## ADR-015 — public bind-source permissions differ from private state
+The daemon intentionally uses umask 0077, but app-visible resolv.conf/nsswitch.conf bind sources must be readable after UID drop. Explicit fchmod(0644) is applied to these non-secret sources on their open descriptors. Writes retain the inode so existing app bind mounts receive DNS changes. Private registry/ownership/backups keep 0600/0700. The nested Engine test now uses umask 0077 and verifies actual non-root reads through private binds.

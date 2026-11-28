@@ -26,9 +26,9 @@ Remaining P0: actual system matrix and interrupted-creation recovery. Also incom
 
 ## Git/GitHub and next concrete step
 
-Repository https://github.com/Kerim09/vpn-app-isolation, main. Last fully CI-verified patch commit **6cec99f89be45d5efc12102ac26dfb0cb8fa23b7**, both jobs PASS in run 46124248188. Transition milestone **180c239**, run 46123706051: both jobs PASS, 37 post-build tests and 41 real synthetic kernel cases, including IPv6 counters, established flows and an in-memory VPN capture. Exact evidence: docs/ci-evidence-0.1.1.json. Resolver milestone **6cec99f**, run 46124248188: both jobs PASS, 37 tests and 49 actual kernel cases including real libc DNS, controlled peer query observations, broker positive/masked controls and DNS failure/recovery. Fresh Engine lifecycle run 46124795657 (062b679) exposed first-use FIB-table flush exit 2 after ensure PASS; guard remained closed. Fixed by creating/replacing unreachable default before flush. Added regression; full lifecycle recheck pending. Do not overwrite v0.1.0. Publish corrected v0.1.1 only as prerelease after checks, with its own artifacts and evidence.
+Repository https://github.com/Kerim09/vpn-app-isolation, main. Last fully CI-verified patch commit **b889f2464be84d7c7a3817880e2a5eac3f90255f**, both jobs PASS in run 46125028127. Transition milestone **180c239**, run 46123706051: both jobs PASS, 37 post-build tests and 41 real synthetic kernel cases, including IPv6 counters, established flows and an in-memory VPN capture. Exact evidence: docs/ci-evidence-0.1.1.json. Resolver milestone **6cec99f**, run 46124248188: both jobs PASS, 37 tests and 49 actual kernel cases including real libc DNS, controlled peer query observations, broker positive/masked controls and DNS failure/recovery. Fresh Engine lifecycle run 46124795657 (062b679) exposed first-use FIB-table flush exit 2 after ensure PASS; guard remained closed. Fixed by creating/replacing unreachable default before flush. Added regression; full lifecycle run **b889f24** / 46125028127 PASS: 38 tests and 60 kernel cases. All actual first-start/reuse/stop/UFW/incomplete-state cases pass. Do not overwrite v0.1.0. Publish corrected v0.1.1 only as prerelease after checks, with its own artifacts and evidence.
 
-Next: recheck the corrected actual Engine fresh-start/reuse/stop/UFW-off/incomplete-state cases, then finalize 0.1.1 package/release evidence. Actual hardware/MAX and complete installed-service lifecycle remain incomplete. Preserve all existing isolation until mandatory acceptance.
+Next: final recheck of pinned unprivileged diagnostics and normalized installer payload, then finalize 0.1.1 package/release evidence. Core fresh Engine lifecycle already PASS. Actual hardware/MAX and complete installed-service lifecycle remain incomplete. Preserve all existing isolation until mandatory acceptance.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
@@ -37,3 +37,7 @@ python3 scripts/build.py
 # Disposable VM only, reviewed opt-in script:
 sudo ./scripts/vm-kernel-test.sh --disposable-vm
 ```
+
+Final review changes: namespace Diagnostics refuses unverified identity, fixed tools use the pinned user/capability-drop entrypoint; installer payload metadata is normalized to root and an exact manifest excludes unrelated files. Local final verification: 41 tests and 36 Python source checks PASS; final hosted verification pending.
+
+Additional first-use DNS fix: daemon umask 0077 previously produced 0600 resolver/NSS bind sources, unreadable after drop. Explicit 0644 descriptor modes now apply to public sources without replacing their inode; private state is unchanged. Nested Engine tests use daemon umask and read these effective binds as the ordinary UID. This and pinned diagnostics require final CI.

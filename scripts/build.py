@@ -109,9 +109,16 @@ def installer(deb: Path, out: Path) -> Path:
     digest = hashlib.sha256(deb.read_bytes()).hexdigest()
     (payload/'SHA256SUMS').write_text(f'{digest}  {deb.name}\n')
     archive = ROOT/'build/payload.tar.gz'
+    def normalized(info: tarfile.TarInfo) -> tarfile.TarInfo:
+        # Do not embed the builder's local UID/GID/account name in a release.
+        info.uid = info.gid = 0
+        info.uname = info.gname = 'root'
+        info.mode = 0o755 if info.name.endswith('.sh') else 0o644
+        info.mtime = 1795824000
+        return info
     with tarfile.open(archive,'w:gz') as stream:
         for path in sorted(payload.iterdir()):
-            stream.add(path,arcname=path.name,recursive=False)
+            stream.add(path,arcname=path.name,recursive=False,filter=normalized)
     sha = hashlib.sha256(archive.read_bytes()).hexdigest()
     header = (ROOT/'packaging/installer-header.sh').read_text().replace('@PAYLOAD_SHA256@',sha).replace('@VERSION@',VERSION)
     target = out/f'VPN-App-Isolation-{VERSION}-Linux-x86_64-installer.run'

@@ -98,3 +98,23 @@ class DiagnosticsSafetyTests(unittest.TestCase):
         self.assertEqual(result['state'],'BLOCKED')
         self.assertTrue(result['checks']['identity'])
         self.assertFalse(result['checks']['route'])
+
+
+class PinnedDiagnosticsTests(unittest.TestCase):
+    def test_fixed_namespace_tools_are_pinned_and_run_after_uid_drop(self):
+        from types import SimpleNamespace
+        calls = []
+        def execute(command,**kwargs):
+            calls.append(command)
+            return 'read-only output'
+        with patch('pwd.getpwuid',return_value=SimpleNamespace(pw_dir='/home/test',pw_gid=1000,pw_name='test')):
+            result = diagnostics.namespace_diagnostics(1000,99,execute)
+        self.assertEqual(set(result),{'connections','routes6'})
+        self.assertEqual(len(calls),2)
+        for command in calls:
+            self.assertIn('--namespace-inode=99',command)
+            self.assertIn('--reuid=1000',command)
+            self.assertIn('--bounding-set=-all',command)
+            self.assertLess(command.index('--no-new-privs'),command.index('/usr/bin/env'))
+        self.assertEqual(calls[0][-2:],['/usr/bin/ss','-tupn'])
+        self.assertEqual(calls[1][-4:],['/usr/sbin/ip','-6','route','show'])

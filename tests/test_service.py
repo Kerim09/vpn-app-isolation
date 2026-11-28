@@ -89,4 +89,9 @@ class ServiceTests(unittest.TestCase):
                         api.Launch(json.dumps({'id':app.id,'files':[],'session':{}}),sender=':1.42')
                 mocked_launch.assert_not_called()
                 fake_engine.block.assert_called()
+                service.run.reset_mock()
+                with patch.object(service,'inspect',return_value={'state':'ERROR','checks':{'identity':False}}):
+                    with self.assertRaisesRegex(dbus.DBusException,'ownership unverified'):
+                        api.Diagnostics(sender=':1.42')
+                service.run.assert_not_called()
                 self.assertEqual(authority.CheckAuthorization.call_args.args[0][0],'system-bus-name')

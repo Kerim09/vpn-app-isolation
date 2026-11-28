@@ -67,7 +67,11 @@ p=Path("/etc/resolv.conf")
 if p.is_symlink() and not p.exists():
  target=p.resolve()
  if not target.is_relative_to("/run"): raise SystemExit("Unexpected resolver symlink")
- target.parent.mkdir(parents=True,exist_ok=True);target.touch(mode=0o644)
+ target.parent.mkdir(parents=True,exist_ok=True)
+ for parent in target.parents:
+  if parent==Path("/run"): break
+  parent.chmod(0o755)  # Emulate public resolved runtime directories under umask 0077.
+ target.touch(mode=0o644);target.chmod(0o644)
 for original,target in [(resolver,"/etc/resolv.conf"),(nss,"/etc/nsswitch.conf")]:
  if libc.mount(os.fsencode(original),os.fsencode(target),None,4096,None)!=0: raise SystemExit("Resolver bind mount failed")
 sys.path.insert(0,source)

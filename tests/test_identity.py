@@ -72,3 +72,23 @@ class ChildNamespacePinTests(unittest.TestCase):
             mounts.assert_called_once_with(1000)
             self.assertEqual(execute.call_args.args[0],'/usr/bin/setpriv')
             self.assertEqual(execute.call_args.args[1][1:10],prefix)
+
+
+class NamespaceConfigPermissionsTests(unittest.TestCase):
+    def test_public_resolver_files_readable_under_daemon_private_umask(self):
+        import os
+        from vpn_app_isolation.networking.engine import write_namespace_file
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'resolv.conf'
+            previous=os.umask(0o077)
+            try:
+                write_namespace_file(path,'nameserver 9.9.9.9\n')
+                inode=path.stat().st_ino
+                self.assertEqual(path.stat().st_mode & 0o777,0o644)
+                path.chmod(0o600)
+                write_namespace_file(path,'nameserver 149.112.112.112\n')
+                self.assertEqual(path.stat().st_ino,inode)
+                self.assertEqual(path.stat().st_mode & 0o777,0o644)
+                self.assertIn('149.112.112.112',path.read_text())
+            finally:
+                os.umask(previous)

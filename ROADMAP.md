@@ -12,7 +12,7 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 | 5 P1 | GUI/tray/singleton/themes/RU-EN/settings; depends 4 | Real source/bundled offscreen four-page GUI PASS; native Plasma/login NOT RUN |
 | 6 P0 | runtime/process/route/guard diagnostics/export; depends 3–5 | Real synthetic kernel inspector + export unit PASS; packet-capture monitoring/real transitions BLOCKED |
 | 7 P1 | install/update/remove/rollback/run/DEB/SHA; depends 6 | Build/protected payload/integrity/dry-run PASS; live lifecycle/rollback NOT RUN |
-| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | IN PROGRESS: 0.1.1 ownership/probe fixes, 37 local tests PASS; 49 hosted kernel cases PASS including real resolver/IPv6/streams/capture; actual Engine lifecycle next. Prior 0.1.0 19 kernel cases are historical; actual-system matrix BLOCKED/NOT RUN |
+| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | IN PROGRESS: 0.1.1 ownership/probe fixes, 37 local tests PASS; 49 hosted kernel cases PASS including real resolver/IPv6/streams/capture; actual fresh Engine lifecycle PASS (60 cases); final diagnostics/payload review pending. Prior 0.1.0 19 kernel cases are historical; actual-system matrix BLOCKED/NOT RUN |
 | 9 P1 | public main/Actions/release; depends 8 readiness disclosure | PASS for experimental scope: public main, both CI jobs, published v0.1.0 prerelease and verified assets |
 
 ## Remaining work before stable
@@ -33,5 +33,6 @@ Next: execute mandatory VM matrix on actual Plasma/MAX/physical uplinks. Stable 
 - PASS: hosted namespace-rebind/failure regression cases, run 46123399679 (22 kernel cases, 37 post-build tests).
 - PASS: IPv6 drop counters, persistent streams and controlled synthetic-VPN capture (run 46123706051, 41 cases).
 - PASS: real libc resolver/NSS/broker-mask extension, positive peer and unmasked desktop-UID controls (49 cases, run 46124248188).
-- NOT RUN: fresh actual Engine lifecycle in a second nested private namespace; physical discovery alone is injected.
+- PASS: fresh actual Engine lifecycle in a second nested private namespace (run 46125028127, 60 cases).
+- NOT RUN: final pinned unprivileged diagnostics/payload-metadata recheck before 0.1.1 prerelease.
 - Next independent work: actual synthetic IPv6/DNS/established-stream transition coverage; hardware/MAX acceptance still requires separate target VM.

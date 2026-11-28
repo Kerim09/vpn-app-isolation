@@ -12,7 +12,7 @@ from ..common import (ACTION, BUS, OBJECT, STATE, IsolationError, app_id,
                       atomic_json, load_config, run)
 from ..networking.discovery import discover
 from ..networking.engine import Engine
-from .diagnostics import inspect
+from .diagnostics import inspect, namespace_diagnostics
 from .launch import launch, validate_app
 from .processes import processes
 
@@ -195,10 +195,13 @@ def main() -> None:
         def Diagnostics(self, sender: str = "") -> str:
             uid = authorize(sender, False)
             health = inspect(engine, uid)
+            if not health.get("checks", {}).get("identity", False):
+                engine.block()
+                raise IsolationError("Runtime ownership unverified; namespace diagnostics refused")
             # Private detailed data remains in GUI unless allowlist-exported.
-            health["connections"] = run(["/usr/sbin/ip", "netns", "exec", "vai-direct", "/usr/bin/ss", "-tupn"], timeout=5)
+            identity = json.loads(engine.marker.read_text())["namespace_inode"]
+            health.update(namespace_diagnostics(uid, identity))
             health["routes4"] = run(["/usr/sbin/ip", "-4", "route", "show", "table", "42760"])
-            health["routes6"] = run(["/usr/sbin/ip", "-n", "vai-direct", "-6", "route", "show"])
             health["dns"] = Path("/etc/netns/vai-direct/resolv.conf").read_text()
             return json.dumps(health)
 

@@ -11,6 +11,7 @@ from ..common import APP, NFT_TABLE, TABLE, VETH, IsolationError, interface_name
 from ..networking.engine import Engine
 from ..networking.identity import matches_identity, runtime_identity
 from .processes import processes
+from .launch import launch_command
 
 
 def guard_fingerprint(value: dict[str, Any]) -> str:
@@ -81,3 +82,19 @@ def anonymize(status: dict[str, Any]) -> dict[str, Any]:
             "checks": {key: bool(value) for key, value in status.get("checks", {}).items() if key in {"guard", "namespace", "identity", "policy", "ufw", "forwarding", "allow_set", "route"}},
             "system_acceptance": status.get("system_acceptance", "NOT RUN"),
             "last_test": status.get("last_test", "NOT RUN")}
+
+
+def namespace_diagnostics(uid: int, namespace_inode: int, execute: Callable[..., str] = run) -> dict[str, str]:
+    """Fixed read-only tools, pinned after namespace entry and run as owner UID.
+
+    No caller-selected executable/arguments. Reuse the launcher's namespace pin
+    and capability drop so a rebind cannot make root inspect a foreign netns.
+    """
+    result = {}
+    for key, executable, arguments in (("connections", "/usr/bin/ss", ["-tupn"]),
+                                        ("routes6", "/usr/sbin/ip", ["-6", "route", "show"])):
+        app = {"name": "VPN App Isolation diagnostics", "icon": "", "desktop": "",
+               "executable": executable, "arguments": arguments, "environment": {}}
+        command, _ = launch_command(app, uid, [], {}, namespace_inode=namespace_inode)
+        result[key] = execute(command, timeout=5)
+    return result

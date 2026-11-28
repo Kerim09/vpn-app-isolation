@@ -1,3 +1,4 @@
+import io
 from pathlib import Path
 import subprocess
 import tarfile
@@ -53,3 +54,17 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(result.stdout.strip(),__version__)
         result = subprocess.run([str(installer),'--help'],capture_output=True,text=True,check=True)
         self.assertIn(__version__,result.stdout)
+
+    def test_installer_payload_contains_only_release_files_and_root_metadata(self):
+        installer = ROOT/f'dist/VPN-App-Isolation-{__version__}-Linux-x86_64-installer.run'
+        if not installer.exists():
+            self.skipTest('Current installer not present')
+        header,payload = installer.read_bytes().split(b'\n__VAI_PAYLOAD_BELOW__\n',1)
+        expected = {f'vpn-app-isolation_{__version__}_amd64.deb','install.sh','uninstall.sh','update.sh','VERSION','SHA256SUMS'}
+        with tarfile.open(fileobj=io.BytesIO(payload),mode='r:gz') as archive:
+            self.assertEqual(set(archive.getnames()),expected)
+            for item in archive:
+                self.assertTrue(item.isfile())
+                self.assertEqual((item.uid,item.gid,item.uname,item.gname),(0,0,'root','root'))
+                self.assertFalse(item.mode & 0o022)
+            self.assertEqual(archive.extractfile('VERSION').read().decode().strip(),__version__)

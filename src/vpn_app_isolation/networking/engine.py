@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 from pathlib import Path
 from typing import Any, Callable
 
@@ -11,6 +12,17 @@ from ..common import (APP, HOST, NFT_TABLE, NS, PEER, PREF, STATE, SUBNET,
 from ..firewall.rules import guard_create, guard_update, ufw_permission
 from .discovery import Uplink, discover
 from .identity import require_identity, runtime_identity
+
+
+def write_namespace_file(path: Path, content: str) -> None:
+    """Public resolver/NSS data must stay readable after the UID drop.
+
+    Keep the inode for existing per-process bind mounts, but do not inherit the
+    daemon's private state umask (0077) for these non-secret app-visible files.
+    """
+    with path.open("w") as stream:
+        os.fchmod(stream.fileno(), 0o644)
+        stream.write(content)
 
 
 class Engine:
@@ -97,10 +109,10 @@ class Engine:
         self.block()
         dns_dir = self.namespace_root / NS
         dns_dir.mkdir(parents=True, mode=0o755, exist_ok=True)
-        (dns_dir / "resolv.conf").write_text("".join(f"nameserver {x}\n" for x in config["dns"]) + "options timeout:2 attempts:2\n")
+        write_namespace_file(dns_dir / "resolv.conf", "".join(f"nameserver {x}\n" for x in config["dns"]) + "options timeout:2 attempts:2\n")
         nss = Path("/etc/nsswitch.conf").read_text().splitlines()
         nss = [line for line in nss if not line.lstrip().startswith("hosts:")]
-        (dns_dir / "nsswitch.conf").write_text("\n".join(nss) + "\nhosts: files dns\n")
+        write_namespace_file(dns_dir / "nsswitch.conf", "\n".join(nss) + "\nhosts: files dns\n")
         # Disable host reverse-path filtering ONLY on our veth. VPN PBR would
         # otherwise cause false drops. No changes to physical/all settings.
         self.run(["/usr/sbin/sysctl", "-qw", f"net.ipv4.conf.{VETH}.rp_filter=0"])

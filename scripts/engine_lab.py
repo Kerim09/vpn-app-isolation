@@ -23,8 +23,10 @@ def main() -> None:
         raise SystemExit('Nested disposable namespace lab only')
     root = Path(sys.argv[1]).resolve()
     sys.path.insert(0,str(root/'src'))
+    sys.path.insert(0,str(root/'scripts'))
+    os.umask(0o077)  # Match the installed service and service.main exactly.
     from vpn_app_isolation.common import NS, VETH, IsolationError, atomic_json, run
-    from vpn_app_isolation.daemon.diagnostics import inspect
+    from vpn_app_isolation.daemon.diagnostics import inspect, namespace_diagnostics
     from vpn_app_isolation.networking.discovery import Uplink
     from vpn_app_isolation.networking.engine import Engine
     run(['/usr/bin/mount','--make-rprivate','/'])
@@ -83,6 +85,23 @@ while True:
                     engine.reconcile(config)
                     verdict('first reconciliation passes full live inspector',inspect(engine,0)['state']=='ACTIVE')
                     verdict('first packet uses direct engine route',packet())
+                    import pwd
+                    user = next(user for user in pwd.getpwall() if 1000 <= user.pw_uid < 65534 and user.pw_gid!=0)
+                    def source_entry(command,**kwargs):
+                        # Substitute only the installed entrypoint wrapper with
+                        # the same source main; pin/drop and ss/ip are real.
+                        if command[4] != '/usr/bin/vai-enter':
+                            raise RuntimeError('Unexpected diagnostic entrypoint')
+                        code = 'import sys;sys.path.insert(0,'+repr(str(root/'src'))+');sys.argv=["vai-enter",*'+repr(command[5:])+'];from vpn_app_isolation.daemon.enter import main;main()'
+                        return run([*command[:4],'/usr/bin/python3','-I','-c',code],**kwargs)
+                    from resolver_lab import PRIVATE_SETUP
+                    reader = 'from pathlib import Path;assert "nameserver 9.9.9.9" in Path("/etc/resolv.conf").read_text();assert "hosts: files dns" in Path("/etc/nsswitch.conf").read_text();print("READABLE")'
+                    parameters = [str(root/'src'),user.pw_uid,user.pw_gid,record['namespace_inode'],
+                        str(base/'netns-config'/NS/'resolv.conf'),str(base/'netns-config'/NS/'nsswitch.conf'),reader,'unused']
+                    readable = subprocess.run(['/usr/sbin/ip','netns','exec',NS,'/usr/bin/python3','-I','-c',PRIVATE_SETUP,json.dumps(parameters)],capture_output=True,text=True,timeout=8)
+                    verdict('daemon-umask DNS/NSS bindings readable after UID drop',readable.returncode==0 and readable.stdout.strip()=='READABLE')
+                    observed = namespace_diagnostics(user.pw_uid,record['namespace_inode'],execute=source_entry)
+                    verdict('namespace diagnostics run through pinned unprivileged entry',set(observed)=={'connections','routes6'})
                     verdict('host default route unchanged',before==run(['/usr/sbin/ip','-j','route','show','default','table','main']))
                     v6 = run(['/usr/sbin/ip','netns','exec',NS,'/usr/sbin/sysctl','-n','net.ipv6.conf.all.disable_ipv6']).strip()
                     verdict('IPv6 disabled only inside app namespace',v6=='1' and host_v6==run(['/usr/sbin/sysctl','-n','net.ipv6.conf.all.disable_ipv6']))

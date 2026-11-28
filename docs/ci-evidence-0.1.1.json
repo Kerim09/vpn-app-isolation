@@ -1,16 +1,16 @@
 {
   "schema": 1,
   "version": "0.1.1",
-  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46124248188",
-  "commit": "6cec99f89be45d5efc12102ac26dfb0cb8fa23b7",
-  "environment": "Ubuntu 24.04 ephemeral VM, private mount/net/PID namespaces and UFW files",
+  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46125028127",
+  "commit": "b889f2464be84d7c7a3817880e2a5eac3f90255f",
+  "environment": "Ubuntu 24.04 ephemeral VM, private mount/net/PID namespaces and private UFW; additional fresh Engine nested lab",
   "jobs": [
     {
-      "name": "test-build",
+      "name": "synthetic-kernel-lab",
       "conclusion": "success"
     },
     {
-      "name": "synthetic-kernel-lab",
+      "name": "test-build",
       "conclusion": "success"
     }
   ],
@@ -210,12 +210,56 @@
     {
       "name": "original namespace binding restored after race test",
       "status": "PASS"
+    },
+    {
+      "name": "Engine: fresh ensure records exact ready ownership",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: first reconciliation passes full live inspector",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: first packet uses direct engine route",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: host default route unchanged",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: IPv6 disabled only inside app namespace",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: stop revocation blocks existing runtime",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: restart reuses exact namespace safely",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: inactive UFW forces Engine closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: UFW restoration recovers Engine direct path",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: restart rejects changed ownership before connectivity",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: incomplete creation remains closed",
+      "status": "PASS"
     }
   ],
   "limits": [
-    "Synthetic veth, not physical Wi-Fi/Ethernet",
+    "Synthetic veth not physical Wi-Fi/Ethernet; Engine physical discovery alone injected",
     "No actual MAX/Plasma/VPN client",
-    "Resolver uses per-child private bind fixture; full Engine/NM lifecycle not yet certified",
-    "Raw captured frames never exported"
+    "Resolver uses actual getaddrinfo through per-child bind fixture; full installed NM/Polkit/systemd lifecycle pending",
+    "No raw packets or owner diagnostics exported"
   ]
 }
