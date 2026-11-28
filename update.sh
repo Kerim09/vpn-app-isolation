@@ -3,6 +3,7 @@ set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 vai_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 if [[ "${1:-}" == --rollback ]]; then
+    [[ $# == 2 ]] || { echo "Rollback requires exactly one backup directory" >&2; exit 2; }
     [[ "$EUID" == 0 ]] || { echo 'Rollback requires root' >&2; exit 1; }
     vai_backup=$(realpath -e -- "${2:?Backup directory required}")
     case "$vai_backup" in /var/lib/vpn-app-isolation/backups/*) ;; *) echo 'Invalid backup location' >&2; exit 1 ;; esac

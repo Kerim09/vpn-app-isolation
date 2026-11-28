@@ -1,7 +1,9 @@
 #!/usr/bin/python3
 """User-only staged MAX handover. Never stops/modifies legacy network isolation.
 
---plan/--backup are read-only except a private backup/report. --apply requires
+plan/backup are read-only except a private backup/report. prepare explicitly
+enrolls a single native system MAX entry via existing Polkit/D-Bus, without
+changing legacy networking or its launcher. apply requires
 an already verified managed MAX process, no active discovered legacy service,
 and an unchanged backup. --rollback restores only this tool's recorded changes.
 """
@@ -18,7 +20,7 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
 from vpn_app_isolation.common import IsolationError, atomic_json, app_id
 from vpn_app_isolation.launchers.client import Client
-from vpn_app_isolation.launchers.desktop import Overrides, discover, require_verified_process
+from vpn_app_isolation.launchers.desktop import Application, Overrides, discover, require_verified_process
 
 
 def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
@@ -34,7 +36,8 @@ def inventory():
                 scope='--user' if base.is_relative_to(Path.home()) else '--system'
                 result=subprocess.run(['/usr/bin/systemctl',scope,'is-active',p.name],capture_output=True,text=True,timeout=5)
                 units.append({'unit':p.name,'scope':scope,'active':result.stdout.strip()=='active','sha256':sha(p) if p.is_file() else None})
-    return {'schema':1,'uid':os.getuid(),'applications':[a.json() for a in apps],'legacy_units':units,'network_mutations':False,'limits':['Unknown/custom legacy mechanisms need manual review','No legacy service or network configuration is changed','Manual stopping of legacy mechanisms is outside this transaction']}
+    native=[a.json() for a in discover([Path('/usr/share/applications'),Path('/usr/local/share/applications')]) if ('max' in a.name.lower() or 'max' in a.desktop_id.lower()) and a.supported]
+    return {'schema':1,'uid':os.getuid(),'applications':[a.json() for a in apps],'system_candidates':native,'legacy_units':units,'network_mutations':False,'limits':['Unknown/custom legacy mechanisms need manual review','No legacy service or network configuration is changed','Manual stopping of legacy mechanisms is outside this transaction']}
 
 
 def transaction(directory:Path,mode:str):
@@ -63,7 +66,41 @@ def transaction(directory:Path,mode:str):
         if item['before_sha256'] is not None and sha(directory/(item['id']+'.desktop'))!=item['before_sha256']:
             raise IsolationError('Migration backup changed')
     manager=Overrides()
+    if mode=='prepare':
+        current=inventory()
+        if any(u['active'] for u in current['legacy_units']):
+            raise IsolationError('Legacy service active; preparation never stops it')
+        choices={a['id']:a for a in current.get('system_candidates',[]) if a['id'] in {i['id'] for i in record['overrides']}}
+        if len(choices)!=1:
+            raise IsolationError('Exactly one supported native MAX entry required; review the plan')
+        identifier,candidate=next(iter(choices.items()))
+        client=Client();health=client.status()
+        if health.get('service')=='unavailable':raise IsolationError('Installed service unavailable')
+        existing=health.get('apps',{}).get(identifier)
+        if existing is not None and existing!=candidate:
+            raise IsolationError('Existing manager registration differs; refuse replacement')
+        previous=record.get('prepared')
+        if previous and previous['app']!=candidate and record.get('phase')!='rolled-back':
+            raise IsolationError('Another preparation is already recorded')
+        introduced=previous['introduced'] if previous and record.get('phase')!='rolled-back' else existing is None
+        record['prepared']={'app':candidate,'introduced':introduced}
+        atomic_json(directory/'manifest.json',record)
+        if existing is None:
+            result=str(client.call('Register',candidate))
+            if result!=identifier:raise IsolationError('Unexpected registration identifier')
+        record['phase']='prepared';atomic_json(directory/'manifest.json',record)
+        return record
     if mode=='rollback':
+        prepared=record.get('prepared')
+        client=Client() if prepared and prepared['introduced'] else None
+        if client:
+            health=client.status();identifier=prepared['app']['id']
+            if health.get('service')=='unavailable' or health.get('app_processes',{}).get(identifier):
+                raise IsolationError('Close managed MAX and restore service availability before registration rollback')
+            current=health.get('apps',{}).get(identifier)
+            if current is not None and current!=prepared['app']:
+                raise IsolationError('Registration changed externally; refuse rollback removal')
+
         for item in record['overrides']:
             if not item.get('applied') and not item.get('intent'): continue
             manager.disable(item['id'])
@@ -73,6 +110,9 @@ def transaction(directory:Path,mode:str):
             if target.exists() and item['mode'] is not None: target.chmod(item['mode'])
             item['applied']=False;item['intent']=False
             atomic_json(directory/'manifest.json',record)
+        if client:
+            if current is not None:client.call('Remove',identifier)
+            prepared['introduced']=False
         record['phase']='rolled-back';atomic_json(directory/'manifest.json',record)
         return record
     if mode!='apply': raise IsolationError('Unknown mode')
@@ -80,18 +120,24 @@ def transaction(directory:Path,mode:str):
     if any(u['active'] for u in current['legacy_units']):
         raise IsolationError('Legacy service active: handover requires separate reviewed maintenance window; it is not stopped automatically')
     client=Client();health=client.status()
+    prepared=record.get('prepared')
     candidates={a.id:a for a in discover()}
+    if prepared:
+        app=Application(**prepared['app']);candidates[app.id]=app
+        if health.get('apps',{}).get(app.id)!=app.json() or app.json() not in current.get('system_candidates',[]):
+            raise IsolationError('Prepared native MAX changed; review again')
     for item in record['overrides']:
+        if prepared and item['id']!=prepared['app']['id']:continue
         if item.get('applied'): continue
         app=candidates.get(item['id'])
         if app is None or not app.supported: raise IsolationError('MAX entry absent or unsupported')
-        saved=next(a for a in record['applications'] if a['id']==app.id)
+        saved=prepared['app'] if prepared else next(a for a in record['applications'] if a['id']==app.id)
         if app.json()!=saved:raise IsolationError('MAX desktop metadata changed since backup')
         if sha(manager.data/item['desktop_id'])!=item['before_sha256']:
             raise IsolationError('Desktop changed since backup')
         require_verified_process(health,app.id)
-        # Registration and first protected launch are deliberately performed in
-        # GUI before handover; no implicit root/network/enrollment side effects.
+        # Preparation may explicitly enroll the native entry. First protected
+        # launch/verification happens before this user-launcher handover.
         item['intent']=True;atomic_json(directory/'manifest.json',record)
         manager.enable(app)
         item['applied']=True;atomic_json(directory/'manifest.json',record)
@@ -101,7 +147,7 @@ def transaction(directory:Path,mode:str):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode',choices=['plan','backup','apply','rollback'],nargs='?',default='plan')
+    parser.add_argument('mode',choices=['plan','backup','prepare','apply','rollback'],nargs='?',default='plan')
     parser.add_argument('--directory',type=Path)
     args=parser.parse_args()
     if os.geteuid()==0: raise SystemExit('Run as desktop user, never sudo')
@@ -115,7 +161,7 @@ def main():
         else:
             if not args.directory: raise IsolationError('--directory required')
             transaction(args.directory,args.mode)
-        print('Local migration transaction saved. Legacy isolation is unchanged.')
+        print('Local migration transaction saved. Legacy isolation is unchanged; prepare enrolls only the new manager.')
     except (IsolationError,OSError,ValueError,KeyError) as exc: raise SystemExit(str(exc)) from exc
 
 

@@ -23,13 +23,21 @@ This captures readable regular legacy unit/script/dispatcher/netns files and UFW
 
 Before handover, complete docs/TESTING.md in a disposable VM with the actual old isolation and MAX. Resolve reserved identifier/rule conflicts there. Install the verified prerelease on the target only after accepting its limitations; preserve the old mechanism. A separate reviewed manual maintenance window is required if an active legacy service must be stopped. These tools deliberately cannot stop that service or remove its namespace. Record any manual commands and their inverse separately.
 
-In the new manager, register MAX, launch it in isolation, inspect all identifiable processes and verify the route/guard. Keep its original menu override until this succeeds. Close old MAX instances yourself; the manager refuses known outside instances. Do not disable the Electron sandbox. After a verified managed process and ACTIVE runtime, apply the user launcher handover:
+When a user override hides the native system desktop entry, explicitly prepare that entry through the existing authorized API:
+
+```bash
+python3 scripts/migrate-max.py prepare --directory .local/max-migration-backup
+```
+
+Prepare requires exactly one supported native MAX system entry and refuses active discovered legacy services or differing existing manager registrations. It can enroll MAX/create only the new manager's owned environment via Polkit, but keeps the old launcher and all legacy networking untouched. Its journal tracks whether enrollment was introduced by this transaction; repeat preparation does not lose that rollback fact. Initial reserved-resource conflicts fail closed. Do not run prepare on the working MAX setup before VM acceptance and a separately reviewed maintenance window.
+
+In the new manager, launch the prepared native MAX entry in isolation, inspect all identifiable processes and verify the route/guard. Keep its original menu override until this succeeds. Close old MAX instances yourself; the manager refuses known outside instances. Do not disable the Electron sandbox. After a verified managed process and ACTIVE runtime, apply the user launcher handover:
 
 ```bash
 python3 scripts/migrate-max.py apply --directory .local/max-migration-backup
 ```
 
-Apply refuses discovered active legacy services, changed desktop files, unsupported entries or an unverified managed process. It does not register/launch MAX implicitly and does not mutate root network configuration. The desktop override keeps MIME/URL arguments and sets DBusActivatable=false. Direct calls to independent D-Bus activation files, manual binaries, copied/pinned launchers and arbitrary Unix relays remain limitations.
+Apply refuses discovered active legacy services, changed desktop files, unsupported entries or an unverified managed process. Apply itself does not register/launch MAX or mutate root network configuration; only explicit prepare performs new-manager enrollment. The desktop override keeps MIME/URL arguments and sets DBusActivatable=false. Direct calls to independent D-Bus activation files, manual binaries, copied/pinned launchers and arbitrary Unix relays remain limitations.
 
 Complete rollback **of changes made by this tool**:
 
@@ -37,6 +45,6 @@ Complete rollback **of changes made by this tool**:
 python3 scripts/migrate-max.py rollback --directory .local/max-migration-backup
 ```
 
-Rollback is retryable, verifies hashes, restores the exact original override bytes/mode (or removes the newly created override), and retains the migration backup. Modified originals/overrides refuse speculative overwrite. No root rollback is necessary because these tools never changed the old network or services. If you manually stopped a legacy service, only your recorded inverse command restores that external action. Do not call automatic user-override rollback a guarantee of restoring unrecorded manual root changes.
+Close managed MAX first. Rollback is retryable, verifies hashes, restores the exact original override bytes/mode (or removes the newly created override), removes only an unchanged registration introduced by prepare and retains the migration backup. It refuses a live identified MAX process, inaccessible service or externally changed registration. Existing matching registrations are preserved. Modified originals/overrides refuse speculative overwrite. No root rollback is necessary because these tools never changed the old network or services. If you manually stopped a legacy service, only your recorded inverse command restores that external action. Do not call automatic user-override rollback a guarantee of restoring unrecorded manual root changes.
 
 To also remove VPN App Isolation, close isolated applications normally, restore overrides first and follow docs/ACCEPTANCE_UBUNTU.md. Teardown removes only proven owned resources and refuses live processes/foreign replacements. Do not use ufw reset, broad route/nft flushes or deletion of old MAX resources.

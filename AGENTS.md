@@ -16,3 +16,10 @@ Target Ubuntu 26.04 / 24.04, amd64, Plasma 6 Wayland plus X11. Versions 0.1.x ar
 - Privileged acceptance is opt-in in a disposable VM: docs/TESTING.md. Do not run it on the user's working network.
 - After significant stages update ROADMAP, STATUS, TEST_REPORT, DECISIONS and CHANGELOG; commit checked changes. Before push inspect staged files and run scripts/check.py. No force push. GitHub owner must be Kerim09. Publish only prerelease while mandatory checks are BLOCKED/NOT RUN.
 - Keep documentation in Russian and English, explicit support/limitations, concrete next commands and last verified commit. Do not list unfinished features as implemented.
+
+0.1.2 lifecycle rules:
+- Modern schema-2 creation recovery uses persisted random staging names, namespace inode and explicit veth tag before publishing the permanent name. Never adopt unidentifiable legacy partial state or foreign replacements.
+- Hold the network lock for creation/reconciliation/removal; retain deletion intent until owned resources are gone. Preflight ownership and live processes before restoring ordinary launchers. Keep the kernel-only stop revocation before Python helper validation.
+- GUI system-library dependencies are canonical in packaging/gui-dependencies.txt. The installer checks the actual DEB dependency metadata; clean booted-container testing must not rely on preinstalled desktop libraries.
+- scripts/diagnose.py and migration plan/backup are read-only except private local reports/copies. Migration never stops/edits legacy MAX networking; rollback covers only recorded changes. Never automatically restore global UFW snapshots over external changes.
+- Native GUI probe is opt-in via scripts/gui-session-test.py as the desktop user, with private settings/runtime; no enrollment or launch. Compare icon-owner credentials as seen by the same real bus, because sandbox and bus PID namespaces may differ. Root/kernel/installed lifecycle scripts remain disposable-VM-only.

@@ -1,0 +1,776 @@
+{
+  "schema": 1,
+  "version": "0.1.2",
+  "commit": "c77d877a0d81bc215d4556658f0c42465f6dae0b",
+  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46155139077",
+  "jobs": [
+    {
+      "name": "test-build",
+      "conclusion": "success"
+    },
+    {
+      "name": "synthetic-kernel-lab",
+      "conclusion": "success"
+    },
+    {
+      "name": "installed-lifecycle",
+      "conclusion": "success"
+    }
+  ],
+  "post_build_tests": 54,
+  "kernel_cases": [
+    {
+      "name": "empty allow set blocks TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "direct TCP despite host VPN default",
+      "status": "PASS"
+    },
+    {
+      "name": "direct UDP port 53 transport",
+      "status": "PASS"
+    },
+    {
+      "name": "runtime route/guard JSON inspector (UFW status stubbed)",
+      "status": "PASS"
+    },
+    {
+      "name": "failed final route query reports ERROR",
+      "status": "PASS"
+    },
+    {
+      "name": "unknown VPN destination through allowed physical route has no server",
+      "status": "PASS"
+    },
+    {
+      "name": "forbidden egress guard",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW denies without owned route grant",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW owned grant is idempotent",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW owned route grant allows direct TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "outside-namespace VPN endpoint positive control",
+      "status": "PASS"
+    },
+    {
+      "name": "VPN packet capture positive control",
+      "status": "PASS"
+    },
+    {
+      "name": "outside DNS follows unchanged host VPN default",
+      "status": "PASS"
+    },
+    {
+      "name": "unmasked resolver broker reachable as desktop UID",
+      "status": "PASS"
+    },
+    {
+      "name": "real getaddrinfo resolves with known broker masked",
+      "status": "PASS"
+    },
+    {
+      "name": "controlled direct resolver received real libc query",
+      "status": "PASS"
+    },
+    {
+      "name": "closed guard blocks real libc DNS resolution",
+      "status": "PASS"
+    },
+    {
+      "name": "unknown VPN route blocks real libc DNS resolution",
+      "status": "PASS"
+    },
+    {
+      "name": "controlled VPN resolver receives no isolated query",
+      "status": "PASS"
+    },
+    {
+      "name": "real libc DNS recovers on allowed physical egress",
+      "status": "PASS"
+    },
+    {
+      "name": "IPv6 endpoint reachable outside isolated namespace",
+      "status": "PASS"
+    },
+    {
+      "name": "IPv6 TCP blocked with actual drop counter",
+      "status": "PASS"
+    },
+    {
+      "name": "IPv6 UDP blocked with actual drop counter",
+      "status": "PASS"
+    },
+    {
+      "name": "established TCP direct positive control",
+      "status": "PASS"
+    },
+    {
+      "name": "established UDP direct positive control",
+      "status": "PASS"
+    },
+    {
+      "name": "closed guard blocks established TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "closed guard blocks established UDP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload cannot reopen closed established TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload cannot reopen closed established UDP",
+      "status": "PASS"
+    },
+    {
+      "name": "route transition selects synthetic VPN as test premise",
+      "status": "PASS"
+    },
+    {
+      "name": "unknown VPN route blocks established TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "unknown VPN route blocks established UDP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW disable cannot leak established TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW disable cannot leak established UDP",
+      "status": "PASS"
+    },
+    {
+      "name": "zero isolated payload packets captured on synthetic VPN",
+      "status": "PASS"
+    },
+    {
+      "name": "new TCP session recovers on allowed uplink",
+      "status": "PASS"
+    },
+    {
+      "name": "new UDP session recovers on allowed uplink",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW exact owned grant removal",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload retains independent guard",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload preserves direct TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload cannot allow forbidden VPN",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW disable cannot allow forbidden VPN",
+      "status": "PASS"
+    },
+    {
+      "name": "guard revoke blocks TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "guard revoke blocks UDP",
+      "status": "PASS"
+    },
+    {
+      "name": "unreachable default prevents main fallback",
+      "status": "PASS"
+    },
+    {
+      "name": "terminal policy prevents empty table fallback",
+      "status": "PASS"
+    },
+    {
+      "name": "permanent credentials/capabilities drop and private broker mask",
+      "status": "PASS"
+    },
+    {
+      "name": "rebound namespace rejected by privileged child",
+      "status": "PASS"
+    },
+    {
+      "name": "original namespace binding restored after race test",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: fresh ensure records exact ready ownership",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: first reconciliation passes full live inspector",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: first packet uses direct engine route",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: daemon-umask DNS/NSS bindings readable after UID drop",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: namespace diagnostics run through pinned unprivileged entry",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: host default route unchanged",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: IPv6 disabled only inside app namespace",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: stop revocation blocks existing runtime",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: restart reuses exact namespace safely",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: inactive UFW forces Engine closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: UFW restoration recovers Engine direct path",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: restart rejects changed ownership before connectivity",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: journaled incomplete creation automatically recovers closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: repeated removal is idempotent",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: ensure mutation boundaries enumerated",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 1: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 2: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 3: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 4: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 5: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 6: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 7: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 8: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 9: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 10: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 11: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 12: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 13: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 14: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 15: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 16: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 17: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 18: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 19: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 20: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 21: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 22: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 23: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 24: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 25: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL ensure boundary 26: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: reconcile mutation boundaries enumerated",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL reconcile boundary 1: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL reconcile boundary 2: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL reconcile boundary 3: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL reconcile boundary 4: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL reconcile boundary 5: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL reconcile boundary 6: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL reconcile boundary 7: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL reconcile boundary 8: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL reconcile boundary 9: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: remove mutation boundaries enumerated",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL remove boundary 1: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL remove boundary 2: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL remove boundary 3: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL remove boundary 4: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL remove boundary 5: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL remove boundary 6: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL remove boundary 7: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL remove boundary 8: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL remove boundary 9: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL remove boundary 10: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SIGKILL remove boundary 11: closed and retryable",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: damaged guard quarantines tagged veth",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: corrupt journal quarantines tagged veth",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: foreign veth alias refuses deletion",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: foreign namespace rebind survives refused cleanup",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: foreign policy rule survives refused cleanup",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: new unknown virtual VPN rejected by real hardware classifier",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: new VPN endpoint reachable from unchanged host routing",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: Ethernet selected by real route metrics despite VPN default",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: new unknown VPN observed and excluded",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: actual guard denies forced egress through newly born VPN with drop counter",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: Ethernet loss switches real data path to conditional Wi-Fi",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: Ethernet return restores lower-metric data path",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: user Wi-Fi preference overrides real metrics",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: address and gateway renewal reconciles real kernel routes",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: loss of both simulated physical links cannot use live VPN",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: conditional Wi-Fi recovery restores direct packets",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: HTTP CONNECT proxy positive control 127.0.0.1",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: HTTP CONNECT proxy TCP connection blocked from isolated UID 127.0.0.1",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SOCKS5 proxy positive control 127.0.0.1",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SOCKS5 proxy TCP connection blocked from isolated UID 127.0.0.1",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: HTTP CONNECT proxy positive control 10.203.254.1",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: HTTP CONNECT proxy TCP connection blocked from isolated UID 10.203.254.1",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SOCKS5 proxy positive control 10.203.254.1",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SOCKS5 proxy TCP connection blocked from isolated UID 10.203.254.1",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: HTTP CONNECT proxy positive control 192.0.2.2",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: HTTP CONNECT proxy TCP connection blocked from isolated UID 192.0.2.2",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SOCKS5 proxy positive control 192.0.2.2",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: SOCKS5 proxy TCP connection blocked from isolated UID 192.0.2.2",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: Unix positive control /run/user/1000/bus",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: known Unix broker masked /run/user/1000/bus",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: Unix positive control /run/systemd/resolve/io.systemd.Resolve",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: known Unix broker masked /run/systemd/resolve/io.systemd.Resolve",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: Unix positive control /run/nscd/socket",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: known Unix broker masked /run/nscd/socket",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: Unix positive control /run/user/1000/at-spi/bus",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: known Unix broker masked /run/user/1000/at-spi/bus",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: Unix positive control /run/vai-custom-relay",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: documented custom filesystem Unix relay remains reachable (containment limit)",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: actual D-Bus activation positive control executes outside app netns",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: masked system D-Bus cannot activate out-of-namespace service",
+      "status": "PASS"
+    }
+  ],
+  "installed_cases": [
+    {
+      "name": "guest root permits unprivileged traversal",
+      "status": "PASS"
+    },
+    {
+      "name": "booted systemd, actual system bus, Polkit and NM",
+      "status": "PASS"
+    },
+    {
+      "name": "actual previous-version installer and running service",
+      "status": "PASS"
+    },
+    {
+      "name": "actual upgrade preserves settings and legacy runtime",
+      "status": "PASS"
+    },
+    {
+      "name": "live Polkit denies inactive unprivileged enrollment",
+      "status": "PASS"
+    },
+    {
+      "name": "Polkit fixture rule loaded",
+      "status": "PASS"
+    },
+    {
+      "name": "actual D-Bus authorized enrollment",
+      "status": "PASS"
+    },
+    {
+      "name": "service reuses exact legacy namespace offline",
+      "status": "PASS"
+    },
+    {
+      "name": "actual authorized other UID rejected by daemon",
+      "status": "PASS"
+    },
+    {
+      "name": "installed launcher starts user process offline",
+      "status": "PASS"
+    },
+    {
+      "name": "actual child UID namespace and capabilities",
+      "status": "PASS"
+    },
+    {
+      "name": "kernel stop revocation survives broken Python helper",
+      "status": "PASS"
+    },
+    {
+      "name": "stop-hook test begins with nonempty guard set",
+      "status": "PASS"
+    },
+    {
+      "name": "real ExecStopPost clears set after SIGKILL without restart",
+      "status": "PASS"
+    },
+    {
+      "name": "actual daemon restart retains child",
+      "status": "PASS"
+    },
+    {
+      "name": "actual service restart: ufw",
+      "status": "PASS"
+    },
+    {
+      "name": "guard survives restart: ufw",
+      "status": "PASS"
+    },
+    {
+      "name": "actual service restart: NetworkManager",
+      "status": "PASS"
+    },
+    {
+      "name": "guard survives restart: NetworkManager",
+      "status": "PASS"
+    },
+    {
+      "name": "actual service restart: vpn-app-isolation",
+      "status": "PASS"
+    },
+    {
+      "name": "guard survives restart: vpn-app-isolation",
+      "status": "PASS"
+    },
+    {
+      "name": "installed daemon blocks with UFW inactive",
+      "status": "PASS"
+    },
+    {
+      "name": "actual installed-system read-only diagnostic report",
+      "status": "PASS"
+    },
+    {
+      "name": "actual protected legacy/UFW backup and unchanged verification",
+      "status": "PASS"
+    },
+    {
+      "name": "installed GUI tray-mode singleton IPC",
+      "status": "PASS"
+    },
+    {
+      "name": "GUI exit leaves service protection running",
+      "status": "PASS"
+    },
+    {
+      "name": "installed XDG tray autostart entry",
+      "status": "PASS"
+    },
+    {
+      "name": "installed GUI refuses root",
+      "status": "PASS"
+    },
+    {
+      "name": "actual reinstall preserves enrollment and settings",
+      "status": "PASS"
+    },
+    {
+      "name": "actual rollback installs previous package",
+      "status": "PASS"
+    },
+    {
+      "name": "actual uninstall removes owned runtime",
+      "status": "PASS"
+    },
+    {
+      "name": "purge removes owned global autostart dispatcher and config",
+      "status": "PASS"
+    },
+    {
+      "name": "uninstall preserves foreign UFW and nft rules",
+      "status": "PASS"
+    },
+    {
+      "name": "uninstall retains private backups",
+      "status": "PASS"
+    }
+  ],
+  "limits": [
+    "no actual Plasma/MAX/physical interfaces",
+    "authorized bus path uses explicit VM-only Polkit rule",
+    "Hardware/NM uplink classification fixture for synthetic links",
+    "Not real MAX/physical Wi-Fi/Ethernet/VPN-client acceptance",
+    "No owner diagnostic or packet dump exported"
+  ]
+}

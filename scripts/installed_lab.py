@@ -157,6 +157,71 @@ def main():
     verdict('purge removes owned global autostart dispatcher and config',not Path('/etc/xdg/autostart/io.github.Kerim09.VpnAppIsolation.desktop').exists() and not Path('/etc/NetworkManager/dispatcher.d/90-vpn-app-isolation').exists() and not config.exists())
     verdict('uninstall preserves foreign UFW and nft rules','vai-foreign-fixture' in command(['ufw','show','added']).stdout and command(['nft','list','table','inet','foreign_fixture']).returncode==0)
     verdict('uninstall retains private backups',backups.exists())
+    # A new current install after purge exercises the production schema-2 path,
+    # not just legacy-ready reuse. Retained enrollment is intentional policy.
+    command(['/bin/bash',str(new)],timeout=120)
+    verdict('current package installs after full purge',active('vpn-app-isolation'))
+    marker=Path('/var/lib/vpn-app-isolation/network.json')
+    for _ in range(40):
+        if marker.exists() and json.loads(marker.read_text()).get('phase')=='ready':break
+        time.sleep(.1)
+    modern=json.loads(marker.read_text())
+    verdict('actual installed fresh runtime uses schema 2',modern.get('schema')==2 and modern.get('phase')=='ready' and json.loads(user_call('Status').stdout)['state']=='BLOCKED')
+    live=user_call('Launch',json.dumps({'id':app['id'],'files':[],'session':{}}))
+    verdict('actual current child enters fresh schema-2 namespace',live.returncode==0)
+    live_pid=int(live.stdout.strip());time.sleep(.2)
+    verdict('current child owns no network capabilities',Path('/proc',str(live_pid),'ns/net').stat().st_ino==modern['namespace_inode'] and 'CapEff:\t0000000000000000' in Path('/proc',str(live_pid),'status').read_text())
+    refused=command(['/usr/bin/vai-maintenance','remove'],False)
+    verdict('installed teardown preflight refuses live process',refused.returncode!=0 and marker.exists() and Path('/proc',str(live_pid)).exists())
+    os.kill(live_pid,signal.SIGTERM)
+    for _ in range(30):
+        if not Path('/proc',str(live_pid)).exists():break
+        time.sleep(.1)
+    command(['systemctl','restart','vpn-app-isolation'])
+    for label,source_file in [('resolver','resolv.conf'),('nss','nsswitch.conf')]:
+        output=Path('/home/vai-test')/('vai-'+label+'-copy')
+        probe={**app,'id':('b' if label=='resolver' else 'c')*24,'name':'UID-drop '+label+' fixture','executable':'/usr/bin/dd','arguments':['if=/etc/'+source_file,'of='+str(output),'status=none']}
+        registered=user_call('Register',json.dumps(probe))
+        copied=user_call('Launch',json.dumps({'id':probe['id'],'files':[],'session':{}}))
+        for _ in range(30):
+            if output.exists() and output.stat().st_size:break
+            time.sleep(.1)
+        verdict('production '+label+' bind readable after actual UID drop',registered.returncode==0 and copied.returncode==0 and output.exists() and output.stat().st_uid==1000 and output.read_bytes()==Path('/etc/netns/vai-direct',source_file).read_bytes())
+    # Native system entry hidden by a legacy user override: actual narrow API
+    # enrollment, blocked handover and registration rollback, no real MAX.
+    native=Path('/usr/share/applications/vai-max-fixture.desktop')
+    native.write_text('[Desktop Entry]\nType=Application\nName=MAX fixture\nExec=/usr/bin/sleep 300\nDBusActivatable=true\n')
+    user_data=Path('/home/vai-test/.local/share/applications')
+    user_data.mkdir(parents=True,exist_ok=True)
+    for directory in [Path('/home/vai-test/.local'),user_data.parent,user_data]:os.chown(directory,1000,1000)
+    legacy=user_data/native.name;legacy_text='[Desktop Entry]\nType=Application\nName=MAX legacy fixture\nExec=/usr/bin/false\n'
+    legacy.write_text(legacy_text);os.chown(legacy,1000,1000)
+    migration_args=['runuser','-u','vai-test','--','/usr/bin/python3','-I',str(ROOT/'scripts/migrate-max.py')]
+    directory='/home/vai-test/max-handover-backup'
+    command([*migration_args,'backup','--directory',directory])
+    command([*migration_args,'prepare','--directory',directory])
+    command([*migration_args,'prepare','--directory',directory])
+    verdict('actual native preparation preserves shadowing legacy launcher',legacy.read_text()==legacy_text)
+    handover=command([*migration_args,'apply','--directory',directory],False)
+    verdict('actual offline migration refuses launcher handover',handover.returncode!=0 and legacy.read_text()==legacy_text)
+    command([*migration_args,'rollback','--directory',directory])
+    command([*migration_args,'rollback','--directory',directory])
+    fixture_id=hashlib.sha256(native.name.encode()).hexdigest()[:24]
+    verdict('actual prepared registration rollback is idempotent',fixture_id not in json.loads(user_call('Status').stdout)['apps'] and legacy.read_text()==legacy_text)
+    # Model a crash before the ready commit with real owned resources present.
+    # Metadata fault scheduling is explicit; the daemon/rollback/kernel are real.
+    command(['systemctl','stop','vpn-app-isolation'])
+    interrupted=json.loads(marker.read_text());interrupted['phase']='creating';marker.write_text(json.dumps(interrupted))
+    command(['systemctl','start','vpn-app-isolation'])
+    recovered={}
+    for _ in range(50):
+        if marker.exists():
+            recovered=json.loads(marker.read_text())
+            if recovered.get('phase')=='ready' and recovered.get('token')!=interrupted['token']:break
+        time.sleep(.1)
+    verdict('installed daemon recovers owned interrupted journal',recovered.get('phase')=='ready' and recovered.get('token')!=interrupted['token'] and json.loads(user_call('Status').stdout)['state']=='BLOCKED')
+    command(['/bin/bash',str(ROOT/'uninstall.sh'),'--purge'],timeout=120)
+    verdict('actual modern-runtime purge preserves foreign firewall',not marker.exists() and not Path('/run/netns/vai-direct').exists() and legacy.read_text()==legacy_text and 'vai-foreign-fixture' in command(['ufw','show','added']).stdout and command(['nft','list','table','inet','foreign_fixture']).returncode==0)
     policy.unlink()
 
 

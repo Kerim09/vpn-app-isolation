@@ -105,3 +105,24 @@ Proxy tests perform actual HTTP CONNECT/SOCKS5 handshakes outside, then require 
 The installed-lifecycle CI job builds a clean Ubuntu 24.04 rootfs using signed Ubuntu apt metadata and boots systemd-nspawn inside the separate ephemeral VM with private network/own /etc,/run,/var/lib. It installs a hash-verified 0.1.1 installer and the current artifact, invokes actual system bus/Polkit/NM/UFW/systemd/package lifecycle and GUI singleton. Authorized bus paths use a temporary explicit VM-only Polkit rule; inactive denial uses the production policy. Native Plasma session authorization, tray protocol/display and actual MAX are not inferred. These results must be recorded separately after execution. No privileged test may be run on the working desktop.
 
 Local virtualization read-only audit: qemu/virsh absent, /dev/kvm absent, capabilities zero and sandbox restrictions active; no host installation or privilege bypass was attempted. The hosted VM and nested systemd-container alternative are used instead.
+
+## Opt-in native source GUI/tray probe
+
+Run as the desktop user with a real session bus/compositor. No root, enrollment or isolated-app launch occurs. It opens/closes only its own window briefly and writes private test settings. Example from the source checkout (not root):
+
+```bash
+mkdir -p .local/native-runtime
+chmod 700 .local/native-runtime
+QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=/run/user/$(id -u)/wayland-0 \
+  DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus \
+  XDG_RUNTIME_DIR="$PWD/.local/native-runtime" PYTHONPATH=src \
+  .venv/bin/python scripts/gui-session-test.py --native-session --state .local/gui-native-wayland
+# In an existing X11/XWayland session, preserve its DISPLAY/XAUTHORITY:
+QT_QPA_PLATFORM=xcb DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus \
+  XDG_RUNTIME_DIR="$PWD/.local/native-runtime" PYTHONPATH=src \
+  .venv/bin/python scripts/gui-session-test.py --native-session --state .local/gui-native-xcb
+```
+
+Use the actual Wayland socket name if different. Expected five PASS verdicts per backend. The SNI ownership test compares process credentials as seen by the same bus, not PID numbers from different sandbox namespaces. Existing native source runs are in docs/gui-evidence-0.1.2.json. A source fallback-icon warning when the package icon is absent is not a null-icon result if the KDE theme supplies it. No screenshot/human layout, new login/autostart or installed MAX acceptance is inferred.
+
+The final TUN extension creates a real kernel TUN using a temporary0600 character node in the lab’s private /run, never the owner’s /dev. An outside UDP frame must reach its file descriptor; the isolated forced route must increment the actual DROP counter and deliver no frame. Frames stay in memory; closing the nonpersistent fd destroys interface/routes. This follows the [kernel TUN interface](https://docs.kernel.org/networking/tuntap.html). It is not a real VPN client/server acceptance test.

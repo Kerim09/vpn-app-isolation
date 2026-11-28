@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+[[ $# -le 1 ]] || { echo "Too many arguments" >&2; exit 2; }
 vai_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 vai_mode=${1:-install}
 case "$vai_mode" in
@@ -28,7 +29,10 @@ if [[ ! -f "$vai_deb" ]]; then vai_deb="$vai_root/dist/vpn-app-isolation_${vai_v
 vai_missing=0
 vai_dependencies=(python3-dbus python3-gi iproute2 nftables ufw network-manager policykit-1 desktop-file-utils)
 if [[ -f "$vai_deb" ]]; then
-    mapfile -t vai_dependencies < <(dpkg-deb --field "$vai_deb" Depends | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]].*$//')
+    if ! vai_dependency_metadata=$(dpkg-deb --field "$vai_deb" Depends) || [[ -z "$vai_dependency_metadata" ]]; then
+        echo 'Invalid package dependency metadata' >&2; exit 1
+    fi
+    mapfile -t vai_dependencies < <(printf '%s\n' "$vai_dependency_metadata" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]].*$//')
 else
     echo 'Current DEB missing: full dependency verification BLOCKED'
     vai_missing=1

@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+[[ $# -le 1 ]] || { echo "Too many arguments" >&2; exit 2; }
 case "${1:-}" in
     --help|-h) echo 'Usage: sudo ./uninstall.sh [--purge]; close isolated applications first. --check / --dry-run are read-only.'; exit 0 ;;
     --check|--dry-run)

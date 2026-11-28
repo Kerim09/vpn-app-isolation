@@ -75,6 +75,18 @@ vai-restore
 python3 scripts/migrate-max.py rollback --directory .local/max-migration-backup
 ```
 
+The manager's own per-user GUI autostart override is separate from MAX app launchers. Preserve it outside XDG Autostart if present (reversible, only this project's qualified filename):
+
+```bash
+mkdir -p .local/rollback
+vai_user_rollback=$(mktemp -d "$PWD/.local/rollback/vai-0.1.2.XXXXXXXX")
+if [[ -e "$HOME/.config/autostart/io.github.Kerim09.VpnAppIsolation.desktop" ]]; then
+    mv -- "$HOME/.config/autostart/io.github.Kerim09.VpnAppIsolation.desktop" "$vai_user_rollback/gui-autostart.desktop"
+fi
+```
+
+This does not touch MAX's desktop files or any old isolation script. To reverse that move, restore that exact backup file to its original qualified path after reinstalling the manager.
+
 Close isolated apps normally, then remove only this manager:
 
 ```bash

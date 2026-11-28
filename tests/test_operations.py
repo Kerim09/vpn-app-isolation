@@ -87,3 +87,35 @@ class MigrationTests(unittest.TestCase):
             with self.assertRaisesRegex(IsolationError,'missing or changed'):manager.enable(app)
             (manager.state/app.id/'original.desktop').write_text('tampered')
             with self.assertRaisesRegex(IsolationError,'backup changed'):manager.disable(app.id)
+
+
+class NativeMigrationPreparationTests(unittest.TestCase):
+    fixture = MigrationTests.fixture
+    def test_shadowed_native_entry_prepare_retry_apply_and_registration_rollback(self):
+        with tempfile.TemporaryDirectory() as d:
+            from unittest.mock import MagicMock
+            base=Path(d);app,manager,target,report,health=self.fixture(base)
+            original=target.read_bytes()
+            report['system_candidates']=[app.json()]
+            report['applications']=[{**app.json(),'executable':'/usr/local/bin/legacy-max','supported':False,'reason':'legacy wrapper'}]
+            health['apps']={};health['app_processes']={};health['service']='running'
+            client=MagicMock();client.status.return_value=health
+            def call(method,payload):
+                if method=='Register':health['apps'][payload['id']]=payload;return payload['id']
+                if method=='Remove':health['apps'].pop(payload,None)
+            client.call.side_effect=call
+            with patch.object(migration,'inventory',return_value=report),patch.object(migration,'Overrides',return_value=manager),patch.object(migration,'discover',return_value=[]),patch.object(migration,'Client',return_value=client):
+                migration.transaction(base/'backup','backup')
+                migration.transaction(base/'backup','prepare');migration.transaction(base/'backup','prepare')
+                self.assertEqual(target.read_bytes(),original)
+                self.assertTrue(json.loads((base/'backup/manifest.json').read_text())['prepared']['introduced'])
+                health['app_processes'][app.id]=[{'protected':True}]
+                migration.transaction(base/'backup','apply')
+                self.assertIn('DBusActivatable=false',target.read_text())
+                with self.assertRaisesRegex(IsolationError,'Close managed MAX'):
+                    migration.transaction(base/'backup','rollback')
+                health['app_processes'][app.id]=[]
+                migration.transaction(base/'backup','rollback');migration.transaction(base/'backup','rollback')
+                self.assertEqual(target.read_bytes(),original)
+                self.assertNotIn(app.id,health['apps'])
+                self.assertEqual([c.args[0] for c in client.call.call_args_list],['Register','Remove'])

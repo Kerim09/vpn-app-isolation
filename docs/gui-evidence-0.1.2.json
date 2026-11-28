@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "version": "0.1.2",
+  "environment": "Ubuntu 26.04, actual Plasma Wayland session; xcb backend uses XWayland, not a separate X11 login",
+  "gui_sha256": "ecc310f1ba821a4131b082018fb5a1d777ac6422a09937c4fbec00068ce71290",
+  "execution": "Normal desktop UID, workspace settings/runtime; actual session bus/StatusNotifierWatcher; no mocks or privileged changes",
+  "reports": [
+    {
+      "type": "actual-native-session-source-gui",
+      "platform": "wayland",
+      "checks": [
+        {
+          "name": "native system tray available",
+          "status": "PASS"
+        },
+        {
+          "name": "own icon registered in actual KDE StatusNotifierWatcher",
+          "status": "PASS"
+        },
+        {
+          "name": "current tray icon is non-null",
+          "status": "PASS"
+        },
+        {
+          "name": "close hides window and retains tray",
+          "status": "PASS"
+        },
+        {
+          "name": "all four GUI pages instantiated",
+          "status": "PASS"
+        }
+      ],
+      "limits": [
+        "No real login/reboot acceptance",
+        "No visual screenshot/human layout inspection",
+        "No protected MAX or root service changes"
+      ]
+    },
+    {
+      "type": "actual-native-session-source-gui",
+      "platform": "xcb",
+      "checks": [
+        {
+          "name": "native system tray available",
+          "status": "PASS"
+        },
+        {
+          "name": "own icon registered in actual KDE StatusNotifierWatcher",
+          "status": "PASS"
+        },
+        {
+          "name": "current tray icon is non-null",
+          "status": "PASS"
+        },
+        {
+          "name": "close hides window and retains tray",
+          "status": "PASS"
+        },
+        {
+          "name": "all four GUI pages instantiated",
+          "status": "PASS"
+        }
+      ],
+      "limits": [
+        "No real login/reboot acceptance",
+        "No visual screenshot/human layout inspection",
+        "No protected MAX or root service changes"
+      ]
+    }
+  ],
+  "limits": [
+    "No source GUI code change in this milestone",
+    "No human visual/layout certification",
+    "No login/autostart/reboot acceptance",
+    "No actual MAX or root networking mutation"
+  ]
+}

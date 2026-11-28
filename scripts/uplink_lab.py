@@ -1,6 +1,11 @@
 """Real virtual uplink changes; only hardware/NM classification is a fixture."""
 from __future__ import annotations
 import json
+import fcntl
+import os
+import socket
+import stat
+import struct
 from pathlib import Path
 import select
 import subprocess
@@ -55,6 +60,34 @@ def uplink_checks(engine,config,verdict):
             run(['/usr/sbin/ip','route','add','198.51.100.9/32','via','203.0.113.1','dev','novel-vpn','table',TABLE])
             verdict('actual guard denies forced egress through newly born VPN with drop counter',not packet('198.51.100.9') and drops()>before_drop)
             engine.reconcile(config)
+            # An actual kernel TUN device, not a veth merely named as a VPN.
+            # Its character node lives in private /run; closing the fd removes
+            # the nonpersistent interface. Raw frames stay only in memory.
+            node=Path('/run/vai-test-tun-device');tun_fd=None
+            try:
+                os.mknod(node,stat.S_IFCHR|0o600,os.makedev(10,200))
+                tun_fd=os.open(node,os.O_RDWR|os.O_NONBLOCK)
+                fcntl.ioctl(tun_fd,0x400454ca,struct.pack('16sH22x',b'new-vpn-tun',0x0001|0x1000))
+                run(['/usr/sbin/sysctl','-qw','net.ipv6.conf.new-vpn-tun.disable_ipv6=1'])
+                run(['/usr/sbin/ip','address','add','203.0.114.2/32','dev','new-vpn-tun'])
+                run(['/usr/sbin/ip','link','set','new-vpn-tun','up'])
+                run(['/usr/sbin/ip','route','add','198.51.100.31/32','dev','new-vpn-tun'])
+                with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as control:
+                    control.sendto(b'vai-real-tun-outside-control',('198.51.100.31',19000))
+                frame=os.read(tun_fd,65535) if select.select([tun_fd],[],[],1)[0] else b''
+                kind=json.loads(run(['/usr/sbin/ip','-j','-d','link','show','dev','new-vpn-tun']))[0]['linkinfo']['info_kind']
+                verdict('real newly created TUN carries outside positive control',kind=='tun' and b'vai-real-tun-outside-control' in frame and not original_physical('new-vpn-tun','ethernet'))
+                run(['/usr/sbin/ip','route','add','198.51.100.31/32','dev','new-vpn-tun','table',TABLE])
+                route=json.loads(run(['/usr/sbin/ip','-j','route','get','198.51.100.31','from',APP,'iif','vai-host']))
+                before=drops()
+                code='import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.sendto(b"vai-real-tun-isolated-payload",("198.51.100.31",19000))'
+                run(['/usr/sbin/ip','netns','exec',NS,'/usr/bin/python3','-I','-c',code])
+                captured=os.read(tun_fd,65535) if select.select([tun_fd],[],[],.4)[0] else b''
+                verdict('real unknown TUN receives no isolated frame with actual guard drop',route[0]['dev']=='new-vpn-tun' and drops()>before and not captured)
+            finally:
+                if tun_fd is not None:os.close(tun_fd)
+                node.unlink(missing_ok=True)
+                engine.reconcile(config)
             run(['/usr/sbin/ip','link','set','engine-eth','down']);engine.reconcile(config)
             verdict('Ethernet loss switches real data path to conditional Wi-Fi',engine.active.name=='test-wifi' and packet('198.51.100.20'))
             run(['/usr/sbin/ip','link','set','engine-eth','up']);run(['/usr/sbin/ip','route','replace','default','via','192.0.2.1','dev','engine-eth','metric','100']);engine.reconcile(config)

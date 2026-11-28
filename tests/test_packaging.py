@@ -1,4 +1,6 @@
 import io
+import tempfile
+import shutil
 from pathlib import Path
 import subprocess
 import tarfile
@@ -70,3 +72,19 @@ class PackagingTests(unittest.TestCase):
             self.assertEqual(archive.extractfile('VERSION').read().decode().strip(),__version__)
             for name in ['install.sh','update.sh','uninstall.sh']:
                 self.assertEqual(archive.extractfile(name).read(),(ROOT/name).read_bytes())
+
+
+class InstallerMetadataSafetyTests(unittest.TestCase):
+    def test_check_refuses_corrupt_local_package_instead_of_empty_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base=Path(directory);shutil.copyfile(ROOT/'install.sh',base/'install.sh');(base/'install.sh').chmod(0o755)
+            (base/'VERSION').write_text(__version__+'\n')
+            (base/f'vpn-app-isolation_{__version__}_amd64.deb').write_text('corrupt artifact fixture')
+            result=subprocess.run([str(base/'install.sh'),'--check'],capture_output=True,text=True)
+            self.assertNotEqual(result.returncode,0)
+
+    def test_extra_options_are_rejected_before_any_action(self):
+        for script in ['install.sh','update.sh','uninstall.sh']:
+            result=subprocess.run([str(ROOT/script),'--dry-run','--unexpected'],capture_output=True,text=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('Too many arguments',result.stderr)

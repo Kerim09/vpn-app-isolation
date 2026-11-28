@@ -65,7 +65,7 @@ def build(out: Path) -> Path:
       'LICENSE':'usr/share/doc/vpn-app-isolation/copyright',
       'THIRD_PARTY_NOTICES.md':'usr/share/doc/vpn-app-isolation/THIRD_PARTY_NOTICES.md',
     }
-    for document in ['README.md','README.en.md','SECURITY.md','TEST_REPORT.md',*[str(p.relative_to(ROOT)) for p in sorted((ROOT/'docs').glob('*')) if p.suffix in {'.md','.json'}]]:
+    for document in ['README.md','README.en.md','SECURITY.md','TEST_REPORT.md','AGENTS.md','PROJECT_SPEC.md','PROJECT_STATUS.md','ROADMAP.md','DECISIONS.md','CHANGELOG.md',*[str(p.relative_to(ROOT)) for p in sorted((ROOT/'docs').glob('*')) if p.suffix in {'.md','.json'}]]:
         if (ROOT/document).exists():
             files[document] = 'usr/share/doc/vpn-app-isolation/'+document
     for source,dest in files.items():

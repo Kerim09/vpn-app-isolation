@@ -1,13 +1,51 @@
-# 0.1.2 development verification
+# Test report — 0.1.2 prerelease candidate
 
-PASS: 45 local tests (3 artifact cases skipped pending current build), 39 Python/source checks. NOT RUN: new real SIGKILL/recovery/private-UFW cases until hosted CI. Historical v0.1.1 evidence remains docs/ci-evidence-0.1.1.json and docs/release-evidence-0.1.1.json (41 tests / 62 kernel cases). Actual owner network/MAX/physical/Plasma remain BLOCKED/NOT RUN. No working isolation changed. Results will be updated after real hosted execution.
+Use PASS / FAIL / BLOCKED / NOT RUN. Query completion, mocked unit effects, actual kernel evidence, installed system behavior and real desktop/MAX acceptance are different evidence.
 
-FAIL, corrected fixture and recheck pending: runs 46151874705 / 46152066967 reject recovery at veth ownership validation. Original 62-case paths still pass until the new recovery assertion; full new recovery is not certified. Investigating actual kernel metadata. Booted systemd-container installation/Polkit/NM/package lifecycle added; execution NOT RUN yet.
+## Verified baseline
 
-Kernel metadata established that the veth alias was not retained by create. Corrected to unpredictable staged veth name, explicit tag and rename; recheck pending. The first actual systemd container boot succeeded, but its lab safety preflight incorrectly used Path.is_mount for a same-filesystem directory bind; corrected to mountinfo before any poweroff/report finally handler. Full lifecycle remains NOT RUN beyond that point. Local 50 tests run successfully, 3 artifact tests skipped until current build.
+[Run 46155139077](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46155139077), **c77d877a0d81bc215d4556658f0c42465f6dae0b**, all three jobs **PASS**. [Sanitized exact cases](docs/ci-evidence-0.1.2.json):
 
-PASS: run 46152746520 / 0ea56d2 kernel job, 114 real cases including 45 actual SIGKILL boundaries, damaged guard/journal quarantine and foreign alias refusal. Build job PASS with 50 post-build tests. FAIL: installed-container service startup timed out; acceptance scheduling changed to a post-boot timer and diagnostic output added. New uplink/IPC cases NOT RUN until next CI.
+- **54 post-build unit/package tests PASS**, DEB/.run integrity/source/metadata, shell/XML/desktop checks and offscreen GUI. Local current-version build also passed 54 tests without skips. Privileged operations in ordinary tests are mocked; no local root mutations.
+- **152 actual private-kernel/UFW cases PASS**, including **46 actual SIGKILL** boundaries in ensure/reconcile/remove workers. Parent invokes the fixed stop hook and checks real closure/recovery/direct packets/idempotent removal. Separate installed-service tests kill the actual daemon.
+- Actual kernel cases cover IPv4/IPv6/DNS/NSS/TCP/UDP, established flows, UFW lifecycle, no-main fallback, actual veth/namespace/rule ownership failures, corrupted guard/journal quarantine, synthetic Ethernet/Wi-Fi transitions, newly created unknown virtual egress with DROP counter, HTTP/SOCKS TCP denial, known Unix brokers and real D-Bus activation. Hardware/NM classification alone is a fixture; packet/kernel/UFW operations are real.
+- **34 actual booted-systemd-container cases PASS**: previous install/current upgrade/reinstall/rollback/purge; production inactive Polkit denial, explicit VM-only authorized branch and other-UID refusal; dropped UID/capabilities; kernel stop fallback with broken Python helper; ExecStopPost after SIGKILL with Restart disabled and a nonempty set; real UFW/NM/daemon restarts, inactive UFW; GUI singleton/root refusal, XDG entry, private diagnostics/root backup and foreign rules preserved. No native active-session admin-agent proof is inferred from fixture authorization.
 
-PASS local: 0.1.2 DEB/.run built and all 52 tests passed without skips at that checkpoint. DNS bind-source symlink/hardlink regression added afterwards and passes; current complete rebuild pending. FAIL expanded run 46153556630: returning virtual links lacked their routes; fixture now simulates NM route restoration. Unknown-VPN classification, forced-route drop and initial failover passed. Installed system bus timeout persists and requires captured per-unit diagnostics. No installation lifecycle success is claimed.
+## Actual native source GUI
 
-PASS expanded kernel: 152 cases and46 actual SIGKILL, run46154446542 at739f13a; build53 PASS. Partial actual installed lifecycle:23 cases PASS (boot, install/upgrade, real Polkit branches, child credentials, ExecStopPost and actual NM/UFW/daemon restart, reports/backups), then installed GUI singleton FAIL. It is not a passing full workflow. Canonical GUI shared-library requirements and clean-system dependency preloading/checks are added for recheck, with GUI logs retained.
+**5 Wayland +5 xcb-on-XWayland PASS** in the existing Ubuntu26/Plasma session as normal user with private settings/runtime. Actual KDE StatusNotifierWatcher shows the probe's icon ownership, non-null icon, close-to-tray and four pages. [Exact sanitized report and GUI source hash](docs/gui-evidence-0.1.2.json). This is not a fresh login, separate X11 session, screenshot/human visual review or actual MAX acceptance. No root networking or existing MAX changed.
+
+## Final extensions awaiting hosted execution
+
+**NOT RUN:** actual newly born kernel TUN with positive frame control and counted denial; fresh installed schema-2 pipeline, production DNS/NSS binds after UID drop, preflight refusal, daemon journal recovery and modern purge; staged native entry preparation/blocked apply/idempotent registration rollback against a private fixture. Current baseline remains above. New targeted unit tests for corrupt DEB control, surplus options and shadowed native preparation PASS; final local artifact rebuild PASS with57 tests and no skips, plus47 Python/source checks.
+
+## Failures found and corrected
+
+| Finding | Actual result and correction |
+|---|---|
+| Alias on veth create not retained | Runs 46151874705/46152066967 rejected ownership safely. Use random staged name, explicit alias, rename. Real rollback/crash cases pass afterwards. |
+| Synthetic link return lacked main routes | Run 46153556630 failed Ethernet/Wi-Fi return; actual kernel removed routes. Fixture now supplies NM/DHCP-style route restoration. Manager still refuses missing gateway. |
+| Guest root mode0700 / mount safety preflight | Clean rootfs booted but non-root services failed; use0755 guest root inside private0700 host parent, mountinfo bind detection and post-boot timer. No host config touched. |
+| Missing clean GUI shared libs | Run 46154446542 passed23 installed cases, then GUI failed. Canonical Qt library dependencies/preload, real DEB dependency checks and GUI logs; c77d877 full34 PASS. |
+| Teardown restored launcher before live-process check | Review found ordering regression. Validate and close first; only then restore launchers/delete. Unit negative/order tests pass. |
+| Corrupt installer DEB control returned success | Reproduced FAIL: process substitution hid dpkg-deb error, empty dependency loop returned0. Explicit metadata-status/nonempty validation; regression PASS. Extra options also refused. |
+| Native SNI probe API / PID namespace | Harness initially used missing dbus helper and compared host bus PID to sandbox PID. Use explicit core method and same-bus credentials; final actual native cases PASS. |
+
+## Demonstrated security boundary
+
+A custom filesystem Unix relay **does forward a real private-WAN response outside the app namespace**. Absolute same-UID malicious-app confinement is therefore **not achieved**. A test asserting this expected documented limit passes as a boundary observation, not as proof of protection. Known broker masks and localhost/host HTTP/SOCKS denial passed with positive controls. See SECURITY.md. Router/upstream VPN remains outside host-interface guarantees.
+
+## Remaining target acceptance
+
+| Scenario | Status |
+|---|---|
+| Real MAX main/children/TCP/UDP/DNS/IPv6/menu/URL/single-instance/update | BLOCKED |
+| Actual Wi-Fi/Ethernet metrics/failover/DHCP and real VPN client on/off/reconnect | BLOCKED |
+| Actual target UFW/Docker/LXC/NM coexistence and timing/capture matrix | BLOCKED |
+| Reboot/suspend, fresh XDG login, independent X11 login, active-session admin agent | NOT RUN |
+| Ubuntu24/26 complete desktop/hardware matrix and successful actual MAX migration | NOT RUN |
+| Rootless local QEMU/KVM execution | BLOCKED: tools/device absent, no privilege workaround; hosted VM/container used |
+
+Reproduce with scripts/check.py, scripts/build.py, ordinary unittest, installer --check/--dry-run and SHA256SUMS. Root kernel lab is **disposable VM only**: `sudo ./scripts/vm-kernel-test.sh --disposable-vm`. Installed lifecycle CI boots its own rootfs with private network and no owner configuration mounts. Actual native GUI probe is opt-in; docs/TESTING.md. Safe real-Ubuntu commands/rollback: docs/ACCEPTANCE_UBUNTU.md. Migration never changes old networking: docs/MIGRATION_MAX.md.
+
+Historical immutable prerelease evidence: docs/ci-evidence-0.1.1.json / docs/release-evidence-0.1.1.json and docs/ci-evidence.json / docs/release-evidence.json. No current stable or actual MAX-isolation claim is made.

@@ -1,22 +1,49 @@
-# Project status — 0.1.2 development (2026-11-28)
+# Project status — 0.1.2 candidate, 2026-11-28
 
-Current stage: 8, system acceptance. Existing v0.1.1 remains an immutable prerelease.
-Baseline main 2870e2e clean and synced, owner Kerim09 verified; previous CI 46126824330 PASS.
+Current stage: **8, system acceptance / IN PROGRESS**. Not stable. v0.1.1 and v0.1.0 published prerelease tags/assets are immutable. v0.1.2 is prepared for publication after final available checks.
 
-Implemented in this milestone (hosted execution pending): schema-2 durable creation journal, random staging namespace, tagged atomic veth/table creation, automatic ownership-checked rollback/retry of partial creation, retryable removal, root operation lock, parent-directory fsync, damaged-guard/journal quarantine. Legacy ready runtime reuse is retained; unidentifiable legacy partial state is refused.
+## Baseline and authorization
 
-Local unit tests: 45 PASS with 3 current-version artifact tests SKIPPED until 0.1.2 build. Real privileged recovery tests NOT RUN yet: new lab performs actual SIGKILL at every observed ensure/reconcile/remove mutation boundary, checks stopped egress and retry/recovery with real packets/UFW. No network or MAX changes on working host.
+Continued clean main 2870e2e, matched origin; restored AGENTS/spec/status/roadmap/security/test plan/source. GitHub CLI account Kerim09 verified. No local root escalation, host networking/MAX/AmneziaWG/UFW/NM/Docker/LXC/Click&Paste/Keenetic changes. Tests use independent ephemeral CI VMs/private namespaces and booted rootfs; native source GUI uses normal user/private settings.
 
-Local QEMU/KVM: qemu/virsh not installed, /dev/kvm absent, all capabilities zero, no_new_privs/seccomp active. No privilege bypass attempted. Investigating a separate ephemeral hosted VM/container for installed systemd/NM/Polkit/package lifecycle; do not infer these checks from mocked API tests.
+## Completed implementation
 
-Next: run/fix real recovery CI, add automatic uplink/proxy/IPC/lifecycle cases, diagnostic and MAX migration plan/rollback tools, final review, package and publish 0.1.2 prerelease only after available checks. Actual MAX/physical/Plasma acceptance remains BLOCKED/NOT RUN. No secret/raw owner evidence tracked.
+- Durable schema-2 write-ahead creation intent, random staging namespace, saved inode before publication, random staged veth followed by explicit owner alias/rename, atomic tagged nft table. Real kernel proved alias-on-create was not retained; replaced that assumption.
+- Automatic ownership-checked rollback/retry for interrupted modern creation, retryable removal and a shared creation/reconcile/remove lock. Validate boot/tags/inodes/process absence/exact rules/route scope/DNS tree. Quarantine a positively owned veth on bad guard/journal; never adopt/delete foreign replacements. Exact legacy ready reuse retained; legacy unidentifiable partial state refuses adoption.
+- Teardown preflight precedes restoring ordinary launchers. Public DNS/NSS writer refuses symlink/hardlink/unprotected paths before truncation. State replacement fsyncs parent. Strict launcher file-list/boolean schema. Polkit proxy follows authority restart.
+- Kernel-only stop revocation runs before the Python helper, including a broken-helper failure path. --purge removes owned conffiles; TryExec and absent-daemon guard make standard remove remnants inert. Rollback validates root paths/modes and tracks restored previous.deb.
+- Canonical Qt shared-library dependency manifest fixes GUI startup on a clean rootfs. Installer checks actual DEB metadata, rejects corrupt/missing controls and surplus options. Protected package/source/payload correspondence tests.
+- Read-only diagnose.py, root legacy/UFW backup+verify, staged user MAX plan/backup/prepare/apply/rollback. Prepare discovers native system entries hidden by old overrides and tracks only new enrollment; legacy network/services never stopped/edited. Actual working MAX migration has not been performed.
 
-Commands: python3 scripts/check.py; python3 scripts/build.py; PYTHONPATH=src python3 -m unittest discover -s tests -v; gh run list --limit 5. Only in a disposable reviewed VM: sudo ./scripts/vm-kernel-test.sh --disposable-vm.
+## Verified evidence
 
-Latest: diagnostic and user-only staged MAX handover scripts implemented and read-only modes actually run locally, private output ignored. Override restoration now checks missing/changed overrides and original backup hashes/modes. Actual first hosted recovery exposed veth-create alias behavior; corrected staging/tag/rename and expanded identity proof. Booted container preparation/boot succeeded; preflight mount detection corrected, installed lifecycle recheck pending.
+Last fully CI-verified production baseline: **c77d877a0d81bc215d4556658f0c42465f6dae0b**, [run 46155139077](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46155139077), all three jobs PASS: **54 post-build tests, 152 actual private-kernel cases (46 SIGKILL boundaries), 34 actual installed-system cases**. Exact sanitized evidence: docs/ci-evidence-0.1.2.json. Installed cases include install0.1.1/upgrade/reinstall/rollback/purge, live Polkit denial/fixture authorization/other-UID refusal, child drop, real ExecStopPost with restart disabled, broken helper, actual UFW/NM/daemon restart, GUI singleton, reports/backups and foreign-rule preservation. Positive authorization uses explicit private VM-only rule, not a certified native admin-agent session.
 
-Verified code 0ea56d2: test/build job PASS (50 tests after build), kernel job PASS (114 real cases, 45 SIGKILL boundaries), run 46152746520. Installed-container job FAIL at starting dependent services (timeout); not certified, timer-based post-boot acceptance and debug output prepared. Extended real uplink/proxy/Unix/D-Bus activation cases and protected legacy backup commands added, execution pending.
+Native source GUI: **5 Wayland +5 xcb-on-XWayland PASS**, actual KDE watcher registration, icon, close-to-tray, four pages. docs/gui-evidence-0.1.2.json includes GUI source hash; no screenshots/host private data. Test harness PID mapping corrected to use credentials as seen by one bus. This is not fresh login/autostart, independent X11 login or visual certification.
 
-Additional review fixed teardown ordering (preflight before restoring launchers), safe recovery of quarantined link state while guard is closed, and no-follow/no-hardlink DNS source writes. Local first 0.1.2 build +52 tests PASS before the last DNS-path regression was added. New regression passes in isolation; final all-artifact rebuild pending. Extended uplink fixture now restores main routes on synthetic DHCP/link return; previous failure was a missing test route, with fail-closed retained. Full container repeatedly reaches boot but system bus startup times out; fixed-unit debug is now retained separately for diagnosis, not counted PASS.
+Local 54-test exact-artifact build passed at c77d877. New targeted installer-control corruption, surplus-option and native shadowed-entry preparation/rollback tests PASS. Final local full rebuild PASS:57 tests, no skips; source checks47 Python files plus shell/XML/desktop/credential checks PASS. Additional real TUN positive/drop, fresh installed schema-2/DNS/NSS/preflight/recovery/purge and actual staged fixture preparation checks are added but NOT RUN until final CI. Do not count their expected case count as PASS.
 
-739f13a / run 46154446542: build PASS (53 tests), expanded kernel PASS (152 cases /46 SIGKILL). Installed container now runs real system bus/Polkit/NM: install0.1.1/upgrade, inactive denial/authorized fixture/other-UID rejection, child drop, real ExecStopPost SIGKILL, service restarts/UFW off, diagnostics and root backup all PASS. GUI singleton FAIL exposed incomplete clean-system GUI dependencies; canonical Qt system-library manifest and stderr capture added. Lifecycle not yet certified past GUI. Pending final purge/fallback/new dependency recheck.
+## Failures retained / remaining limits
+
+Earlier runs failed at veth ownership (alias-on-create), missing synthetic link-return routes, rootfs root permissions, and missing clean GUI dependencies. Corrected; c77d877 passes all available baseline jobs. Source check of corrupt DEB metadata reproduced false success from failed process substitution; fixed and regression passes. No failed run is counted as completed acceptance.
+
+Actual custom filesystem Unix network relay remains reachable across namespaces: demonstrated model limitation for malicious same-UID apps. Known broker masks/proxy deny are tested, not absolute IPC confinement. Manual binary launches, copied/pinned launchers/independent activation, detached helpers/custom XDG restoration, multi-user/per-app isolation and unsupported Flatpak/Snap/AppImage remain scoped limits.
+
+BLOCKED/NOT RUN: actual MAX traffic/children/menu/update, physical Wi-Fi/Ethernet/DHCP/radio/cable, actual VPN clients, complete target UFW/Docker/LXC coexistence, suspend/reboot, real login/autostart/active-session admin agent and complete Ubuntu24/26 desktop matrix. Local qemu/virsh/KVM absent and capabilities zero; actual hosted VM + private booted-systemd alternative used. Existing MAX isolation is preserved.
+
+## Git/GitHub and next step
+
+Public Kerim09/vpn-app-isolation, main, normal reviewed commits/pushes. No secrets/raw owner diagnostics/settings/pcaps/backup files tracked. Next: run final extended CI, fix any actual failures, reconcile evidence/docs, build final assets and publish **v0.1.2 prerelease**; then remaining real MAX/hardware acceptance. Version remains experimental.
+
+```bash
+python3 scripts/check.py
+python3 scripts/build.py
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+python3 scripts/diagnose.py
+(cd dist && sha256sum -c SHA256SUMS)
+gh run list --limit 5
+# Only inside a disposable reviewed VM:
+sudo ./scripts/vm-kernel-test.sh --disposable-vm
+```
+
+Exact safe real-Ubuntu install/acceptance/rollback commands: docs/ACCEPTANCE_UBUNTU.md. Migration/backup and explicit prepare authorization: docs/MIGRATION_MAX.md. Never replace working MAX isolation before the target matrix.
