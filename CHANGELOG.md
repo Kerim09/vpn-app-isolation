@@ -2,6 +2,7 @@
 
 ## 0.1.2 — 2026-11-28 (experimental prerelease)
 - Preserve foreign reserved-name firewall tables during unconfigured stop/removal; validate table nonce or legacy identity before revocation.
+- Fix false missing dependencies on multiarch desktops; require installed amd64/all rather than accepting i386-only libraries.
 - Fix missing GUI system dependencies on clean Ubuntu; canonical library manifest and package metadata verification.
 - Reject executable-to-FIFO replacement during privileged format inspection using bounded descriptor validation.
 - Harden invalid DEB/extra-option checks, root rollback path ownership, strict launcher input, kernel-only stop fallback and explicit purge.

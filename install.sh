@@ -39,7 +39,7 @@ else
 fi
 for vai_package in "${vai_dependencies[@]}"; do
     [[ "$vai_package" =~ ^[a-z0-9][a-z0-9+.-]*$ ]] || { echo 'Invalid dependency metadata' >&2; exit 1; }
-    if ! dpkg-query -W -f='${db:Status-Status}' "$vai_package" 2>/dev/null | /usr/bin/grep -qx installed; then
+    if ! dpkg-query -W -f='${Architecture} ${db:Status-Status}\n' "$vai_package" 2>/dev/null | /usr/bin/grep -Ex '(amd64|all) installed' >/dev/null; then
         echo "Missing dependency (apt will resolve): $vai_package"
         vai_missing=1
     fi

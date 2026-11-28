@@ -55,3 +55,5 @@ Historical immutable prerelease evidence: docs/ci-evidence-0.1.1.json / docs/rel
 Final local review checkpoint:59 exact-artifact tests PASS/no skips,47 Python/source checks PASS. Added actual FIFO descriptor negative (bounded two-second subprocess), explicit remote private aggregate/split-default unit cases, and a real-kernel no-main-route-change conflict case awaiting hosted execution. Previous CI57/154/46 is historical until that final recheck.
 
 Ownership-before-revoke review found that an unconfigured stop could flush a foreign reserved-name set. Fixed engine/shell ownership checks; added a unit negative and actual private-kernel stop case. Initial ordinary test run correctly rejected the stale package/source mismatch; rebuild is required before the final package regression. No host firewall changes were performed.
+
+Actual local multiarch installer --check: initial FAIL with amd64+i386 libraries (concatenated installedinstalled); corrected architecture/newline-aware query now PASS/exit0. Five mocked metadata variants verify target/all acceptance and i386-only/config-files refusal. This is installer observation, not system isolation acceptance.

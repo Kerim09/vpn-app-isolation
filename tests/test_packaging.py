@@ -75,6 +75,21 @@ class PackagingTests(unittest.TestCase):
 
 
 class InstallerMetadataSafetyTests(unittest.TestCase):
+    def test_multiarch_check_requires_installed_target_or_all_architecture(self):
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            base=Path(directory)
+            shutil.copyfile(ROOT/'install.sh',base/'install.sh')
+            (base/'VERSION').write_text(__version__+'\n')
+            (base/f'vpn-app-isolation_{__version__}_amd64.deb').touch()
+            fixture=base/'fixture.bash'
+            fixture.write_text('dpkg-deb() { printf "%s\\n" libfixture; }\ndpkg-query() {\n case "$*" in *\'${Architecture}\'*) printf "%s\\n" "$VAI_FIXTURE_DPKG";; *) printf "%s" installedinstalled;; esac\n}\n')
+            for statuses,expected in [('amd64 installed\ni386 installed',0),('all installed',0),('i386 installed',1),('amd64 config-files\ni386 installed',1),('amd64 installed\ni386 config-files',0)]:
+                with self.subTest(statuses=statuses):
+                    result=subprocess.run(['/bin/bash',str(base/'install.sh'),'--check'],capture_output=True,text=True,env={**os.environ,'BASH_ENV':str(fixture),'VAI_FIXTURE_DPKG':statuses})
+                    if 'Supported:' in result.stderr:self.skipTest('Ubuntu target only')
+                    self.assertEqual(result.returncode,expected,result.stdout+result.stderr)
+
     def test_check_refuses_corrupt_local_package_instead_of_empty_dependencies(self):
         with tempfile.TemporaryDirectory() as directory:
             base=Path(directory);shutil.copyfile(ROOT/'install.sh',base/'install.sh');(base/'install.sh').chmod(0o755)
