@@ -33,7 +33,9 @@ for path in json.loads(sys.argv[1]):
  s=socket.socket(socket.AF_UNIX);s.bind(path);os.chmod(path,0o777);s.listen();servers.append(s)
 def serve(s):
  while True:
-  c,a=s.accept();c.sendall(b"UNIX-RELAY");c.close()
+  c,a=s.accept()
+  with socket.create_connection(("192.0.2.1",18080),1) as upstream: body=upstream.recv(128)
+  c.sendall(b"UNIX-RELAY:"+body);c.close()
 for s in servers:threading.Thread(target=serve,args=(s,),daemon=True).start()
 print("READY",flush=True);threading.Event().wait()
 '''
@@ -64,7 +66,8 @@ def ipc_checks(engine,config,verdict,root):
                 request='s.sendall(b"CONNECT example.invalid:443 HTTP/1.1\\r\\n\\r\\n")' if port==18081 else 's.sendall(b"\\x05\\x01\\x00");assert s.recv(2)==b"\\x05\\x00";s.sendall(b"\\x05\\x01\\x00\\x01\\xc0\\x00\\x02\\x01\\x46\\xa0")'
                 program='import socket\ntry:\n s=socket.create_connection(('+repr(address)+','+str(port)+'),.35);s.settimeout(.5);'+request+';data=s.recv(4096);print("REACHABLE" if b"engine-direct" in data else "DENIED")\nexcept OSError: print("DENIED")'
                 verdict(protocol+' proxy positive control '+address,evaluate(program,False))
-                verdict(protocol+' proxy blocked from isolated UID '+address,not evaluate(program,True))
+                probe='import socket\ntry:\n s=socket.create_connection(('+repr(address)+','+str(port)+'),.35);print("REACHABLE")\nexcept OSError:print("DENIED")'
+                verdict(protocol+' proxy TCP connection blocked from isolated UID '+address,not evaluate(probe,True))
         paths=[f'/run/user/{user.pw_uid}/bus','/run/systemd/resolve/io.systemd.Resolve','/run/nscd/socket',f'/run/user/{user.pw_uid}/at-spi/bus','/run/vai-custom-relay']
         for name in paths+['/run/dbus/system_bus_socket']:
             for parent in Path(name).parents:
@@ -72,7 +75,7 @@ def ipc_checks(engine,config,verdict,root):
                 parent.mkdir(parents=True,exist_ok=True);parent.chmod(0o755)
         start(['/usr/bin/python3','-I','-c',UNIX_SERVER,json.dumps(paths)])
         for path in paths:
-            program='import socket\ntry:\n s=socket.socket(socket.AF_UNIX);s.settimeout(.4);s.connect('+repr(path)+');print("REACHABLE" if s.recv(128)==b"UNIX-RELAY" else "DENIED")\nexcept OSError:print("DENIED")'
+            program='import socket\ntry:\n s=socket.socket(socket.AF_UNIX);s.settimeout(.4);s.connect('+repr(path)+');print("REACHABLE" if s.recv(128)==b"UNIX-RELAY:engine-direct" else "DENIED")\nexcept OSError:print("DENIED")'
             verdict('Unix positive control '+path,evaluate(program,False))
             if path=='/run/vai-custom-relay':
                 verdict('documented custom filesystem Unix relay remains reachable (containment limit)',evaluate(program,True))

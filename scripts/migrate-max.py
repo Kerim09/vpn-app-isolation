@@ -85,6 +85,8 @@ def transaction(directory:Path,mode:str):
         if item.get('applied'): continue
         app=candidates.get(item['id'])
         if app is None or not app.supported: raise IsolationError('MAX entry absent or unsupported')
+        saved=next(a for a in record['applications'] if a['id']==app.id)
+        if app.json()!=saved:raise IsolationError('MAX desktop metadata changed since backup')
         if sha(manager.data/item['desktop_id'])!=item['before_sha256']:
             raise IsolationError('Desktop changed since backup')
         require_verified_process(health,app.id)

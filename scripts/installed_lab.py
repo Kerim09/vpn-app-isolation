@@ -38,6 +38,7 @@ def user_call(method,payload=None,username='vai-test'):
 
 
 def main():
+    verdict('guest root permits unprivileged traversal',Path('/').stat().st_mode&0o005==0o005)
     version=(ROOT/'src/vpn_app_isolation/VERSION').read_text().strip()
     command(['useradd','-m','-u','1000','vai-test']);command(['useradd','-m','-u','1001','vai-other'])
     command(['systemctl','start','dbus','polkit','NetworkManager'])
@@ -101,6 +102,12 @@ def main():
     command(['ufw','--force','disable']);time.sleep(3)
     verdict('installed daemon blocks with UFW inactive',json.loads(user_call('Status').stdout)['state']=='BLOCKED')
     command(['ufw','--force','enable'])
+    command(['/usr/bin/python3','-I',str(ROOT/'scripts/diagnose.py'),'--output','/var/lib/vpn-app-isolation/diagnostics/ci-readonly.json'])
+    diagnosis=Path('/var/lib/vpn-app-isolation/diagnostics/ci-readonly.json')
+    verdict('actual installed-system read-only diagnostic report',diagnosis.stat().st_mode&0o777==0o600 and json.loads(diagnosis.read_text())['read_only'])
+    backup=command(['/usr/bin/python3','-I',str(ROOT/'scripts/max-isolation-backup.py'),'--backup']).stdout.strip().rsplit(' ',1)[1]
+    command(['/usr/bin/python3','-I',str(ROOT/'scripts/max-isolation-backup.py'),'--verify',backup])
+    verdict('actual protected legacy/UFW backup and unchanged verification',Path(backup,'manifest.json').exists())
     # Real installed Qt and singleton IPC, no native Plasma tray in container.
     runtime=Path('/run/user/1000');runtime.mkdir(parents=True,exist_ok=True);runtime.chmod(0o700);os.chown(runtime,1000,1000)
     gui_command=['runuser','-u','vai-test','--','env','QT_QPA_PLATFORM=offscreen','XDG_RUNTIME_DIR=/run/user/1000','/usr/bin/vpn-app-isolation','--tray']
@@ -145,10 +152,12 @@ if __name__=='__main__':
     try:
         main()
     except BaseException as exc:
+        debug=[]
         for debug_command in [['systemctl','list-jobs','--no-pager'],['systemctl','status','dbus','polkit','NetworkManager','vpn-app-isolation','--no-pager'],['journalctl','-b','-n','65','--no-pager']]:
             try:
-                print(command(debug_command,False,10).stdout,flush=True)
+                debug.append(command(debug_command,False,10).stdout)
             except Exception: pass
+        Path('/report/debug.txt').write_text('\n'.join(debug))
         CHECKS.append({'name':'lifecycle completion: '+type(exc).__name__+': '+str(exc)[:180],'status':'FAIL'})
     finally:
         Path('/report/result.json').write_text(json.dumps({'type':'booted-private-systemd-container','checks':CHECKS,'limits':['no actual Plasma/MAX/physical interfaces','authorized bus path uses explicit VM-only Polkit rule']},indent=2)+'\n')

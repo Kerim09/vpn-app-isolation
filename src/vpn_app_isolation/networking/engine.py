@@ -5,6 +5,7 @@ import ipaddress
 import json
 import os
 import re
+import stat
 import uuid
 from pathlib import Path
 from typing import Any, Callable
@@ -23,8 +24,13 @@ def write_namespace_file(path: Path, content: str) -> None:
     Keep the inode for existing per-process bind mounts, but do not inherit the
     daemon's private state umask (0077) for these non-secret app-visible files.
     """
-    with path.open("w") as stream:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o644)
+    with os.fdopen(fd, "w") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.geteuid() or info.st_mode & 0o022:
+            raise IsolationError("Unsafe resolver/NSS bind source; refusing overwrite")
         os.fchmod(stream.fileno(), 0o644)
+        stream.truncate(0)
         stream.write(content)
 
 
@@ -73,7 +79,7 @@ class Engine:
             self.quarantine()
             raise
 
-    def _check_free(self) -> None:
+    def _check_free(self, *, creating: bool = True) -> None:
         """Never adopt or flush a resource just because it has our desired name."""
         if not self.marker.exists() and VETH in self.run(["/usr/sbin/ufw", "show", "added"]):
             raise IsolationError("Reserved interface is referenced by existing UFW rules; refusing adoption")
@@ -82,7 +88,7 @@ class Engine:
         routes = json.loads(self.run(["/usr/sbin/ip", "-j", "-4", "route", "show", "table", "all"]))
         namespaces = self.run(["/usr/sbin/ip", "netns", "list"]).splitlines()
         tables = json.loads(self.run(["/usr/sbin/nft", "-j", "list", "ruleset"]))
-        if any("flowtable" in item for item in tables["nftables"]):
+        if creating and any("flowtable" in item for item in tables["nftables"]):
             raise IsolationError("Flow offload present; isolation requires a reviewed flowtable exclusion")
         if not self.marker.exists() and (self.namespace_root / NS).exists():
             raise IsolationError("Reserved per-netns configuration exists; refusing adoption")
@@ -92,6 +98,8 @@ class Engine:
             or any(str(x.get("table")) == TABLE for x in routes)
             or any(x.get("table", {}).get("name") == NFT_TABLE for x in tables["nftables"])):
             raise IsolationError("Reserved namespace/interface/table/rule conflict; no changes made")
+        if not creating:
+            return
         subnet = ipaddress.ip_network(SUBNET)
         for route in routes:
             dst = route.get("dst", "default")
@@ -170,13 +178,25 @@ class Engine:
                     raise IsolationError("Staging namespace ownership changed")
                 self.run(["/usr/sbin/ip", "netns", "delete", temporary.name])
         self.block()
+        self.run(["/usr/sbin/ip", "link", "set", VETH, "up"])
         dns_dir = self.namespace_root / NS
         dns_dir.mkdir(parents=True, mode=0o755, exist_ok=True)
+        for directory in (self.namespace_root, dns_dir):
+            info = directory.stat()
+            if directory.is_symlink() or info.st_uid != os.geteuid() or info.st_mode & 0o022:
+                raise IsolationError("Unsafe namespace configuration directory")
         write_namespace_file(dns_dir / "resolv.conf", "".join(f"nameserver {x}\n" for x in config["dns"]) + "options timeout:2 attempts:2\n")
         nss = Path("/etc/nsswitch.conf").read_text().splitlines()
         nss = [line for line in nss if not line.lstrip().startswith("hosts:")]
         write_namespace_file(dns_dir / "nsswitch.conf", "\n".join(nss) + "\nhosts: files dns\n")
         self.run(["/usr/sbin/sysctl", "-qw", f"net.ipv4.conf.{VETH}.rp_filter=0"])
+
+    def preflight_remove(self) -> None:
+        with locked(self.state):
+            if self.marker.exists():
+                cleanup(self, json.loads(self.marker.read_text()), validate_only=True)
+            else:
+                self._check_free(creating=False)
 
     def remove(self) -> None:
         with locked(self.state):
@@ -188,7 +208,7 @@ class Engine:
 
     def _remove(self) -> None:
         if not self.marker.exists():
-            self._check_free()
+            self._check_free(creating=False)
             return
         record = json.loads(self.marker.read_text())
         # Preserve legacy ready evidence until cleanup completes. Modern
@@ -198,7 +218,6 @@ class Engine:
             atomic_json(self.marker, record)
         cleanup(self, record)
         self.marker.unlink()
-
 
     def reconcile(self, config: dict[str, Any]) -> None:
         with locked(self.state):

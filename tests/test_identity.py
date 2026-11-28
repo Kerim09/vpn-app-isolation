@@ -92,3 +92,17 @@ class NamespaceConfigPermissionsTests(unittest.TestCase):
                 self.assertIn('149.112.112.112',path.read_text())
             finally:
                 os.umask(previous)
+
+
+class NamespaceConfigPathSafetyTests(unittest.TestCase):
+    def test_symlink_and_hardlink_sources_cannot_truncate_foreign_data(self):
+        import os
+        from vpn_app_isolation.networking.engine import write_namespace_file
+        with tempfile.TemporaryDirectory() as directory:
+            base=Path(directory);foreign=base/'foreign';foreign.write_text('PRESERVE')
+            alias=base/'resolv.conf';alias.symlink_to(foreign)
+            with self.assertRaises(OSError):write_namespace_file(alias,'BAD')
+            self.assertEqual(foreign.read_text(),'PRESERVE')
+            alias.unlink();os.link(foreign,alias)
+            with self.assertRaises(IsolationError):write_namespace_file(alias,'BAD')
+            self.assertEqual(foreign.read_text(),'PRESERVE')

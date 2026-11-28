@@ -49,3 +49,24 @@ class RecoverySafetyTests(unittest.TestCase):
             with patch.object(engine,'_ensure',side_effect=IsolationError('fault')):
                 for _ in range(2):
                     with self.assertRaises(IsolationError): engine.ensure({})
+
+
+class MaintenanceOrderTests(unittest.TestCase):
+    def test_failed_teardown_preflight_preserves_user_launchers(self):
+        from vpn_app_isolation.daemon import maintenance
+        from unittest.mock import MagicMock
+        engine=MagicMock();engine.marker.exists.return_value=True
+        engine.preflight_remove.side_effect=IsolationError('Live namespace process')
+        with patch.object(maintenance.os,'geteuid',return_value=0),patch.object(maintenance,'Engine',return_value=engine),patch.object(maintenance,'restore_launchers') as restore:
+            with self.assertRaisesRegex(IsolationError,'Live namespace process'):maintenance.remove()
+            restore.assert_not_called();engine.remove.assert_not_called()
+
+    def test_restore_occurs_after_preflight_and_before_network_delete(self):
+        from vpn_app_isolation.daemon import maintenance
+        from unittest.mock import MagicMock
+        events=[];engine=MagicMock();engine.marker.exists.return_value=False
+        engine.preflight_remove.side_effect=lambda:events.append('preflight')
+        engine.remove.side_effect=lambda:events.append('remove')
+        with patch.object(maintenance.os,'geteuid',return_value=0),patch.object(maintenance,'Engine',return_value=engine),patch.object(maintenance,'restore_launchers',side_effect=lambda:events.append('restore')):
+            maintenance.remove()
+        self.assertEqual(events,['preflight','restore','remove'])

@@ -48,12 +48,16 @@ def uplink_checks(engine,config,verdict):
             verdict('Ethernet selected by real route metrics despite VPN default',engine.active.name=='engine-eth' and packet('198.51.100.20'))
             selected,unknown=discovery.discover(config)
             verdict('new unknown VPN observed and excluded', 'novel-vpn' in unknown and all(x.name!='novel-vpn' for x in selected))
+            def drops():
+                rules=json.loads(run(['/usr/sbin/nft','-j','list','table','inet','vai_guard']))['nftables']
+                return sum(e['counter']['packets'] for x in rules if 'rule' in x and x['rule'].get('chain')=='forward' and any('drop' in y for y in x['rule'].get('expr',[])) for e in x['rule']['expr'] if 'counter' in e)
+            before_drop=drops()
             run(['/usr/sbin/ip','route','add','198.51.100.9/32','via','203.0.113.1','dev','novel-vpn','table',TABLE])
-            verdict('actual guard denies forced egress through newly born VPN',not packet('198.51.100.9'))
+            verdict('actual guard denies forced egress through newly born VPN with drop counter',not packet('198.51.100.9') and drops()>before_drop)
             engine.reconcile(config)
             run(['/usr/sbin/ip','link','set','engine-eth','down']);engine.reconcile(config)
             verdict('Ethernet loss switches real data path to conditional Wi-Fi',engine.active.name=='test-wifi' and packet('198.51.100.20'))
-            run(['/usr/sbin/ip','link','set','engine-eth','up']);engine.reconcile(config)
+            run(['/usr/sbin/ip','link','set','engine-eth','up']);run(['/usr/sbin/ip','route','replace','default','via','192.0.2.1','dev','engine-eth','metric','100']);engine.reconcile(config)
             verdict('Ethernet return restores lower-metric data path',engine.active.name=='engine-eth' and packet('198.51.100.20'))
             engine.reconcile({**config,'prefer':'wifi'})
             verdict('user Wi-Fi preference overrides real metrics',engine.active.name=='test-wifi' and packet('198.51.100.20'))
@@ -63,7 +67,7 @@ def uplink_checks(engine,config,verdict):
             verdict('address and gateway renewal reconciles real kernel routes',engine.active.address=='192.0.2.22' and engine.active.gateway=='192.0.2.254' and packet('198.51.100.20'))
             run(['/usr/sbin/ip','link','set','engine-eth','down']);run(['/usr/sbin/ip','link','set','test-wifi','down']);engine.reconcile(config)
             verdict('loss of both simulated physical links cannot use live VPN',engine.active is None and not packet('198.51.100.9') and not packet('198.51.100.20'))
-            run(['/usr/sbin/ip','link','set','test-wifi','up']);engine.reconcile(config)
+            run(['/usr/sbin/ip','link','set','test-wifi','up']);run(['/usr/sbin/ip','route','replace','default','via','192.0.3.1','dev','test-wifi','metric','200']);engine.reconcile(config)
             verdict('conditional Wi-Fi recovery restores direct packets',engine.active.name=='test-wifi' and packet('198.51.100.20'))
         engine.remove();engine.remove()
     finally:
@@ -72,7 +76,9 @@ def uplink_checks(engine,config,verdict):
             run(['/usr/sbin/ip','link','delete',name])
         for name in ['engine-wifi','engine-vpn']:run(['/usr/sbin/ip','netns','delete',name])
         run(['/usr/sbin/ip','link','set','engine-eth','up'])
-        run(['/usr/sbin/ip','route','delete','default','dev','engine-eth','metric','100'])
+        defaults=json.loads(run(['/usr/sbin/ip','-j','route','show','default']))
+        if any(r.get('dev')=='engine-eth' and r.get('metric')==100 for r in defaults):
+            run(['/usr/sbin/ip','route','delete','default','dev','engine-eth','metric','100'])
         run(['/usr/sbin/ip','address','delete','192.0.2.22/24','dev','engine-eth']);run(['/usr/sbin/ip','address','add','192.0.2.2/24','dev','engine-eth'])
         run(['/usr/sbin/ip','-n','engine-wan','address','delete','192.0.2.254/24','dev','engine-peer'])
         run(['/usr/sbin/ip','-n','engine-wan','address','delete','198.51.100.20/32','dev','lo'])

@@ -31,6 +31,7 @@ def remove() -> None:
             engine.block()
         except IsolationError:
             pass  # cleanup severs an owned veth if the owned guard is damaged.
+    engine.preflight_remove()
     restore_launchers()
     engine.remove()
 

@@ -47,7 +47,7 @@ def locked(state: Path) -> Iterator[None]:
         os.close(fd)
 
 
-def cleanup(engine: Any, record: dict[str, Any], *, keep_dns: bool = False) -> None:
+def cleanup(engine: Any, record: dict[str, Any], *, keep_dns: bool = False, validate_only: bool = False) -> None:
     """Retryable cleanup: validate everything, sever veth first, guard last.
 
     The durable record survives every intermediate deletion. Absence is a valid
@@ -106,7 +106,7 @@ def cleanup(engine: Any, record: dict[str, Any], *, keep_dns: bool = False) -> N
             raise IsolationError('Namespace boot/path conflict')
         # Only the publishing placeholder is not yet a namespace mount.
         if name==NS and not path.is_mount():
-            if not modern or record.get('phase') not in {'creating','removing'} or path.stat().st_size!=0:
+            if not modern or record.get('phase') not in {'creating','removing'} or path.stat().st_size!=0 or path.stat().st_uid!=os.geteuid() or path.stat().st_mode&0o022:
                 raise IsolationError('Unidentified namespace binding')
             bindings.append((name,False));continue
         inode=path.stat().st_ino
@@ -144,6 +144,8 @@ def cleanup(engine: Any, record: dict[str, Any], *, keep_dns: bool = False) -> N
     scoped=[x for x in routes if str(x.get('table'))==TABLE]
     if any(x.get('type')!='unreachable' and x.get('dev') not in ufw for x in scoped) or (scoped and not same_boot):
         raise IsolationError('Foreign route in reserved table')
+    if validate_only:
+        return
     # Every remaining destructive operation is idempotent after a crash.
     if link:
         execute(['/usr/sbin/ip','link','delete',link['ifname']])
