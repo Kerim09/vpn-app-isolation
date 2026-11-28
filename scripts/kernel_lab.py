@@ -132,7 +132,7 @@ except OSError: sys.exit(1)
                 print(results[-1],flush=True)
                 probe('UFW owned route grant allows direct TCP',allowed=True)
                 from transition_lab import run_checks
-                run_checks(up,results)
+                run_checks(root,up,results)
                 run(ufw_permission('lab-eth',delete=True))
                 probe('UFW exact owned grant removal',allowed=False)
                 run(ufw_permission('lab-eth'))
@@ -173,6 +173,7 @@ except OSError: sys.exit(1)
         Path('/run/dbus').mkdir(exist_ok=True)
         broker = socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
         broker.bind('/run/dbus/system_bus_socket')
+        Path('/run/dbus/system_bus_socket').chmod(0o777)  # Make denial depend on the mask, not filesystem permissions.
         broker.listen()
         probe_code = '''import os,socket,sys
 status=dict(line.split(":",1) for line in open("/proc/self/status") if ":" in line)

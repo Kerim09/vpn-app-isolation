@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "version": "0.1.1",
+  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46123706051",
+  "commit": "180c239659d6c80ce3832f437710e3aa8a28a035",
+  "environment": "Ubuntu 24.04 ephemeral hosted VM; private net/mount/PID namespaces and UFW config",
+  "jobs": [
+    {
+      "name": "synthetic-kernel-lab",
+      "conclusion": "success"
+    },
+    {
+      "name": "test-build",
+      "conclusion": "success"
+    }
+  ],
+  "cases": [
+    {
+      "name": "empty allow set blocks TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "direct TCP despite host VPN default",
+      "status": "PASS"
+    },
+    {
+      "name": "direct UDP port 53 transport",
+      "status": "PASS"
+    },
+    {
+      "name": "runtime route/guard JSON inspector (UFW status stubbed)",
+      "status": "PASS"
+    },
+    {
+      "name": "failed final route query reports ERROR",
+      "status": "PASS"
+    },
+    {
+      "name": "unknown VPN destination through allowed physical route has no server",
+      "status": "PASS"
+    },
+    {
+      "name": "forbidden egress guard",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW denies without owned route grant",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW owned grant is idempotent",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW owned route grant allows direct TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "outside-namespace VPN endpoint positive control",
+      "status": "PASS"
+    },
+    {
+      "name": "VPN packet capture positive control",
+      "status": "PASS"
+    },
+    {
+      "name": "IPv6 endpoint reachable outside isolated namespace",
+      "status": "PASS"
+    },
+    {
+      "name": "IPv6 TCP blocked with actual drop counter",
+      "status": "PASS"
+    },
+    {
+      "name": "IPv6 UDP blocked with actual drop counter",
+      "status": "PASS"
+    },
+    {
+      "name": "established TCP direct positive control",
+      "status": "PASS"
+    },
+    {
+      "name": "established UDP direct positive control",
+      "status": "PASS"
+    },
+    {
+      "name": "closed guard blocks established TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "closed guard blocks established UDP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload cannot reopen closed established TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload cannot reopen closed established UDP",
+      "status": "PASS"
+    },
+    {
+      "name": "route transition selects synthetic VPN as test premise",
+      "status": "PASS"
+    },
+    {
+      "name": "unknown VPN route blocks established TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "unknown VPN route blocks established UDP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW disable cannot leak established TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW disable cannot leak established UDP",
+      "status": "PASS"
+    },
+    {
+      "name": "zero isolated payload packets captured on synthetic VPN",
+      "status": "PASS"
+    },
+    {
+      "name": "new TCP session recovers on allowed uplink",
+      "status": "PASS"
+    },
+    {
+      "name": "new UDP session recovers on allowed uplink",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW exact owned grant removal",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload retains independent guard",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload preserves direct TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload cannot allow forbidden VPN",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW disable cannot allow forbidden VPN",
+      "status": "PASS"
+    },
+    {
+      "name": "guard revoke blocks TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "guard revoke blocks UDP",
+      "status": "PASS"
+    },
+    {
+      "name": "unreachable default prevents main fallback",
+      "status": "PASS"
+    },
+    {
+      "name": "terminal policy prevents empty table fallback",
+      "status": "PASS"
+    },
+    {
+      "name": "permanent credentials/capabilities drop and private broker mask",
+      "status": "PASS"
+    },
+    {
+      "name": "rebound namespace rejected by privileged child",
+      "status": "PASS"
+    },
+    {
+      "name": "original namespace binding restored after race test",
+      "status": "PASS"
+    }
+  ],
+  "limits": [
+    "Synthetic veth not physical Wi-Fi/Ethernet",
+    "No actual MAX/Plasma/VPN client",
+    "DNS transport only in this run; libc resolver tests pending",
+    "Captured payload stays in memory; only verdicts exported"
+  ]
+}

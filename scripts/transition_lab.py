@@ -189,7 +189,7 @@ def setup_ipv6() -> None:
     run(['/usr/sbin/ip','-6','neigh','replace','2001:db8:100::2','lladdr',app,'nud','permanent','dev',VETH])
 
 
-def run_checks(uplink: Uplink, results: list[dict[str,Any]]) -> None:
+def run_checks(root: Path, uplink: Uplink, results: list[dict[str,Any]]) -> None:
     if os.geteuid()!=0 or os.getpid()!=1:
         raise RuntimeError('Private VM kernel lab only')
     def verdict(name: str, success: bool) -> None:
@@ -223,6 +223,8 @@ def run_checks(uplink: Uplink, results: list[dict[str,Any]]) -> None:
         while watch.snapshot()[0]==0 and time.monotonic()<deadline:
             time.sleep(.01)
         verdict('VPN packet capture positive control',watch.snapshot()[0]>0)
+        from resolver_lab import run_dns_checks
+        run_dns_checks(root,uplink,token,control,verdict)
         probe6 = '''import socket,sys
 udp=sys.argv[1]=="udp";s=socket.socket(socket.AF_INET6,socket.SOCK_DGRAM if udp else socket.SOCK_STREAM)
 s.settimeout(.6)

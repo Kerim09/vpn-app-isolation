@@ -1,7 +1,8 @@
 # Changelog
 
 ## 0.1.1 — unreleased experimental patch
-- Extend private lab with persistent-flow transitions, IPv6 drop counters, a real in-memory VPN capture and outside-namespace positive controls; new results pending.
+- Add controlled real getaddrinfo/NSS tests through private resolver binds, drop-credential broker masks, DNS failure/recovery and VPN-side query observation; pending hosted execution.
+- Extend private lab with persistent-flow transitions, IPv6 drop counters, a real in-memory VPN capture and outside-namespace positive controls; 41 kernel cases PASS in run 46123706051; real resolver extension pending.
 - Fixed false ACTIVE when the final route observation failed; incomplete observations now return ERROR.
 - Validate ready ownership, boot ID, live namespace inode and veth ifindex/type before runtime reuse and launch.
 - Pin the trusted namespace inode in the privileged child; reject namespace rebinding before application execution.

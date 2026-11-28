@@ -26,9 +26,9 @@ Remaining P0: actual system matrix and interrupted-creation recovery. Also incom
 
 ## Git/GitHub and next concrete step
 
-Repository https://github.com/Kerim09/vpn-app-isolation, main. Last fully CI-verified patch commit **19b0d430465f5ce5bd9cc34dc2f11032ee16eacb**, both jobs PASS in run 46123399679. The next milestone adds transition_lab.py to the existing private lab, with IPv6 counters, persistent TCP/UDP and packet-capture controls; not yet executed. Do not overwrite v0.1.0. Publish corrected v0.1.1 only as prerelease after checks, with its own artifacts and evidence.
+Repository https://github.com/Kerim09/vpn-app-isolation, main. Last fully CI-verified patch commit **180c239659d6c80ce3832f437710e3aa8a28a035**, both jobs PASS in run 46123706051. Transition milestone **180c239**, run 46123706051: both jobs PASS, 37 post-build tests and 41 real synthetic kernel cases, including IPv6 counters, established flows and an in-memory VPN capture. Exact evidence: docs/ci-evidence-0.1.1.json. New resolver_lab.py cases are pending hosted execution. Do not overwrite v0.1.0. Publish corrected v0.1.1 only as prerelease after checks, with its own artifacts and evidence.
 
-Next: push and execute the new IPv6/established-flow/capture cases, inspect real results and fix failures. Resolver/NSS evidence and actual hardware/MAX validation remain incomplete. Preserve all existing isolation until mandatory acceptance.
+Next: execute actual libc resolver/NSS/broker cases, inspect results and fix failures. Then finalize 0.1.1 package/release evidence. Actual hardware/MAX and complete installed-service lifecycle remain incomplete. Preserve all existing isolation until mandatory acceptance.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v

@@ -22,3 +22,6 @@ Additional primary references for the 0.1.1 regression lab:
 - Actual packet sockets and CAP_NET_RAW scope: https://man7.org/linux/man-pages/man7/packet.7.html
 - IPv6 per-network-namespace sysctls: https://docs.kernel.org/networking/ip-sysctl.html
 - Dynamic version metadata: https://setuptools.pypa.io/en/latest/userguide/pyproject_config.html#dynamic-metadata
+
+- DNS response format used only by private test responders: https://www.rfc-editor.org/rfc/rfc1035#section-4.1
+- glibc resolver-file semantics: https://man7.org/linux/man-pages/man5/resolv.conf.5.html
