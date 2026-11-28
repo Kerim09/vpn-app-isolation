@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vpn-app-isolation"
+version = "0.1.0"
+description = "Experimental direct-only application network namespaces for Ubuntu"
+requires-python = ">=3.12"
+license = {file = "LICENSE"}
+authors = [{name = "Kerim09"}]
+
+[project.scripts]
+vpn-app-isolation = "vpn_app_isolation.gui.main:main"
+vai-launch = "vpn_app_isolation.launchers.client:main"
+vai-daemon = "vpn_app_isolation.daemon.service:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -7,3 +7,5 @@ BLOCKED: UFW/nft/iptables inspection requires privileges; LXC network query unav
 Simulated/unit: NOT RUN (stage 0).
 Mandatory system matrix: all NOT RUN / BLOCKED pending disposable privileged VM; see PROJECT_SPEC §15. No product stability claim.
 Private raw evidence: .local/audit/initial.json (excluded from Git). Do not upload.
+
+Stage 1–4 implementation checkpoint: 17 real unprivileged unit tests PASS (`PYTHONPATH=src python3 -m unittest discover -s tests -v`). These exercise validation, failure revocation, ordering, physical classification, field codes, reversible overrides, sandbox-flag refusal, credential-drop command construction, guard fingerprint, and safe export. Engine command execution is mocked; no kernel/firewall success is inferred. D-Bus/Polkit and privileged launch are NOT RUN.

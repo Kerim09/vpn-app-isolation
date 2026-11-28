@@ -1,0 +1,100 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from vpn_app_isolation.common import IsolationError, interface_name, public_dns, load_config
+from vpn_app_isolation.firewall.rules import guard_create, guard_update, ufw_permission
+from vpn_app_isolation.networking.discovery import Uplink, physical
+from vpn_app_isolation.networking.engine import Engine
+
+
+class PolicyTests(unittest.TestCase):
+    def test_rejects_untrusted_interface_injection(self):
+        for value in ['x; reboot', '../wg', '-eth', 'eth\n0', 'a'*16, '']:
+            with self.assertRaises(IsolationError):
+                interface_name(value)
+
+    def test_dns_cannot_point_at_host_or_lan_proxy(self):
+        for value in ['127.0.0.53', '10.0.0.1', '::1', '224.0.0.1', 'invalid']:
+            with self.assertRaises(IsolationError):
+                public_dns([value])
+        self.assertEqual(public_dns(['9.9.9.9']), ['9.9.9.9'])
+
+    def test_revoke_egress_on_any_reconcile_failure(self):
+        calls = []
+        def execute(args, **kwargs):
+            calls.append((args, kwargs))
+            if args[:3] == ['/usr/sbin/ip', 'route', 'flush']:
+                raise IsolationError('injected failure')
+            return ''
+        engine = Engine(execute=execute)
+        with self.assertRaises(IsolationError):
+            engine.reconcile({})
+        self.assertEqual(calls[0][1]['data'], guard_update(None))
+        self.assertEqual(calls[-1][1]['data'], guard_update(None))
+        self.assertIsNone(engine.active)
+
+    def test_unreachable_installed_even_without_uplink(self):
+        calls = []
+        def execute(args, **kwargs):
+            calls.append(args)
+            if args[0].endswith('sysctl'):
+                return '1'
+            if args[0].endswith('ufw'):
+                return 'Status: active'
+            return ''
+        with patch('vpn_app_isolation.networking.engine.discover', return_value=([], [])):
+            Engine(execute=execute).reconcile({})
+        self.assertTrue(any('unreachable' in x and 'default' in x for x in calls))
+        self.assertFalse(any(x[0].endswith('ufw') and 'allow' in x for x in calls))
+
+    def test_guard_blocks_ipv6_and_host_input_before_established(self):
+        rules = guard_create()
+        self.assertIn('input iifname "vai-host" counter drop', rules)
+        self.assertIn('meta nfproto ipv6 counter drop', rules)
+        self.assertLess(rules.index('ip saddr !='), rules.index('ct state established'))
+        self.assertIn('meta oif @physical', rules)
+        self.assertNotIn('wg0', rules)
+        self.assertNotIn('flush ruleset', rules)
+
+    def test_virtual_is_never_physical_without_sysfs_hardware(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            (root/'eth0').mkdir()
+            (root/'eth0/type').write_text('1')
+            self.assertFalse(physical('eth0', 'ethernet', root))
+            (root/'eth0/device').mkdir()
+            self.assertTrue(physical('eth0', 'ethernet', root))
+            self.assertFalse(physical('eth0', 'tun', root))
+
+    def test_named_ufw_permission(self):
+        self.assertEqual(ufw_permission('eth0').count('vpn-app-isolation'), 1)
+        self.assertIn('delete', ufw_permission('eth0', delete=True))
+
+    def test_configuration_rejects_unknown_keys(self):
+        with tempfile.TemporaryDirectory() as name:
+            p = Path(name)/'config.json'
+            p.write_text('{"schema": 1, "shell": "root"}')
+            with self.assertRaises(IsolationError):
+                load_config(p)
+
+    def test_allow_set_commit_is_last_after_routes_and_ufw(self):
+        calls = []
+        up = Uplink('eth0', 7, 'ethernet', '192.0.2.2', '192.0.2.0/24', '192.0.2.1', 100)
+        def execute(args, **kwargs):
+            calls.append((args, kwargs))
+            if args[0].endswith('sysctl'):
+                return '1'
+            if args[0].endswith('ufw'):
+                return 'Status: active'
+            return ''
+        with tempfile.TemporaryDirectory() as name:
+            engine = Engine(Path(name), execute)
+            engine.marker.write_text(json.dumps({'ufw': []}))
+            with patch('vpn_app_isolation.networking.engine.discover', return_value=([up], [])):
+                engine.reconcile({})
+        self.assertEqual(calls[-1][1]['data'], guard_update(up))
+        self.assertTrue(any('unreachable' in x[0] for x in calls))
+        self.assertTrue(any('allow' in x[0] for x in calls))

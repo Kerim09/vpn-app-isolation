@@ -1,0 +1,26 @@
+[Unit]
+Description=VPN App Isolation guarded direct-only networking
+After=NetworkManager.service ufw.service dbus.service
+Wants=NetworkManager.service
+
+[Service]
+Type=dbus
+BusName=io.github.Kerim09.VpnAppIsolation
+ExecStart=/usr/bin/vai-daemon
+ExecStopPost=/usr/lib/vpn-app-isolation/block.sh
+Restart=on-failure
+RestartSec=3
+StateDirectory=vpn-app-isolation
+StateDirectoryMode=0700
+UMask=0077
+# Applications have their own sessions; daemon stop blocks traffic but preserves processes.
+KillMode=process
+TimeoutStopSec=15
+# ip netns exec needs mount/netns access; user executable credentials are dropped by setpriv.
+# ProtectHome/PrivateTmp/ProtectSystem would also restrict GUI children and are intentionally
+# not applied until per-app launch units are implemented. See SECURITY.md.
+RestrictRealtime=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

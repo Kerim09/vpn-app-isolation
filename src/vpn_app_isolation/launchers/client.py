@@ -1,0 +1,41 @@
+"""Unprivileged system bus client. Never fall back to ordinary execution."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from typing import Any
+
+from ..common import BUS, OBJECT, IsolationError, app_id
+from ..daemon.launch import SAFE_SESSION
+
+
+class Client:
+    def call(self, method: str, payload: Any = None) -> Any:
+        import dbus
+        interface = dbus.Interface(dbus.SystemBus().get_object(BUS, OBJECT), BUS)
+        function = getattr(interface, method)
+        return function(str(payload) if method == "Remove" else json.dumps(payload), timeout=130) if payload is not None else function(timeout=15)
+
+    def status(self) -> dict[str, Any]:
+        try:
+            return json.loads(str(self.call("Status")))
+        except Exception as exc:
+            return {"service": "unavailable", "state": "ERROR", "error": str(exc), "checks": {}, "apps": {}}
+
+    def launch(self, identifier: str, files: list[str] | None = None) -> int:
+        return int(self.call("Launch", {"id": app_id(identifier), "files": files or [],
+                   "session": {k: v for k, v in os.environ.items() if k in SAFE_SESSION}}))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Fail-closed isolated application launcher")
+    parser.add_argument("id")
+    parser.add_argument("files", nargs="*")
+    args = parser.parse_args()
+    try:
+        Client().launch(args.id, args.files)
+    except Exception as exc:
+        print(f"Isolated launch refused: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc

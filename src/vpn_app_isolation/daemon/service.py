@@ -1,0 +1,200 @@
+"""System bus API. No user-provided command is ever executed as root."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+from pathlib import Path
+import signal
+from typing import Any
+
+from ..common import (ACTION, BUS, OBJECT, STATE, IsolationError, app_id,
+                      atomic_json, load_config, run)
+from ..networking.discovery import discover
+from ..networking.engine import Engine
+from .diagnostics import inspect
+from .launch import launch, validate_app
+
+LOG = logging.getLogger("vpn-app-isolation")
+
+
+def main() -> None:
+    import dbus
+    import dbus.service
+    from dbus.mainloop.glib import DBusGMainLoop
+    from gi.repository import GLib
+
+    if os.geteuid() != 0:
+        raise SystemExit("Daemon must run as the installed system service")
+    os.umask(0o077)
+    logging.basicConfig(level=load_config()["log_level"])
+    DBusGMainLoop(set_as_default=True)
+    bus = dbus.SystemBus()
+    authority = dbus.Interface(bus.get_object("org.freedesktop.PolicyKit1", "/org/freedesktop/PolicyKit1/Authority"), "org.freedesktop.PolicyKit1.Authority")
+    engine = Engine()
+    registry_path = STATE/"applications.json"
+    registry = json.loads(registry_path.read_text()) if registry_path.exists() else {"schema": 1, "uid": None, "apps": {}}
+    children: dict[str, Any] = {}
+    last_signature: str | None = None
+    initialized = False
+
+    def authorize(sender: str, interactive: bool) -> int:
+        if not sender or not sender.startswith(":"):
+            raise IsolationError("Unique system bus sender required")
+        uid = int(bus.get_unix_user(sender))
+        if uid < 1000 or uid == 65534:
+            raise IsolationError("Regular desktop user required")
+        subject = ("system-bus-name", {"name": dbus.String(sender, variant_level=1)})
+        result = authority.CheckAuthorization(subject, ACTION if interactive else ACTION + ".launch", {}, dbus.UInt32(1 if interactive else 0), "", timeout=120)
+        if not result[0]:
+            raise IsolationError("Polkit authorization denied")
+        if registry["uid"] is not None and registry["uid"] != uid:
+            raise IsolationError("0.1.0 supports one enrolled user per installation")
+        return uid
+
+    def save() -> None:
+        atomic_json(registry_path, registry)
+
+    def tick() -> bool:
+        nonlocal last_signature, initialized
+        try:
+            if not registry["uid"]:
+                return True
+            config = load_config()
+            if not initialized:
+                engine.ensure(config)
+                initialized = True
+            uplinks, unknown = discover(config)
+            signature = json.dumps([x.json() for x in uplinks], sort_keys=True) + json.dumps(config)
+            health = inspect(engine, registry["uid"])
+            if health["state"] == "ERROR":
+                engine.block()
+                raise IsolationError("Runtime guard/policy integrity check failed; protection blocked")
+            if signature != last_signature or engine.last_error:
+                engine.reconcile(config)
+                last_signature = signature
+            for identifier, process in list(children.items()):
+                if process.poll() is not None:
+                    children.pop(identifier)
+        except Exception:
+            LOG.exception("Reconciliation failed; egress revoked")
+            try:
+                engine.block()
+            except IsolationError:
+                LOG.error("Cannot update guard; administrative diagnosis required")
+        return True
+
+    def api_error(function: Any) -> Any:
+        import functools
+        @functools.wraps(function)
+        def wrapped(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return function(*args, **kwargs)
+            except (IsolationError, ValueError, KeyError, OSError, TypeError) as exc:
+                raise dbus.DBusException(str(exc), name=BUS+".Error") from exc
+        return wrapped
+
+    class Service(dbus.service.Object):
+        @dbus.service.method(BUS, in_signature="", out_signature="s", sender_keyword="sender")
+        @api_error
+        def Status(self, sender: str = "") -> str:
+            uid = int(bus.get_unix_user(sender))
+            if uid < 1000 or uid != registry["uid"]:
+                return json.dumps({"service": "running", "state": "UNCONFIGURED", "apps": {}, "checks": {}, "last_test": "NOT RUN"})
+            status = inspect(engine, uid)
+            try:
+                _, status["vpn_or_unknown"] = discover(load_config())
+            except IsolationError:
+                status["vpn_or_unknown"] = []
+            status["apps"] = registry["apps"]
+            return json.dumps(status)
+
+        @dbus.service.method(BUS, in_signature="s", out_signature="s", sender_keyword="sender")
+        @api_error
+        def Register(self, payload: str, sender: str = "") -> str:
+            uid = authorize(sender, True)
+            if len(payload) > 65536 or len(registry["apps"]) >= 128:
+                raise IsolationError("Application registry limit reached")
+            value = validate_app(json.loads(payload), uid)
+            identifier = app_id(value["id"])
+            registry["uid"] = uid
+            registry["apps"][identifier] = value
+            save()
+            tick()
+            return identifier
+
+        @dbus.service.method(BUS, in_signature="s", out_signature="", sender_keyword="sender")
+        @api_error
+        def Remove(self, identifier: str, sender: str = "") -> None:
+            authorize(sender, True)
+            registry["apps"].pop(app_id(identifier), None)
+            save()
+            # Does not kill processes or tear down their guard.
+
+        @dbus.service.method(BUS, in_signature="s", out_signature="", sender_keyword="sender")
+        @api_error
+        def Configure(self, payload: str, sender: str = "") -> None:
+            authorize(sender, True)
+            if len(payload) > 8192:
+                raise IsolationError("Configuration too large")
+            # Validate in memory without letting the caller choose a root path.
+            from ..common import CONFIG
+            candidate = STATE/"candidate.json"
+            atomic_json(candidate, json.loads(payload))
+            config = load_config(candidate)
+            candidate.unlink()
+            engine.block()
+            atomic_json(CONFIG, config, 0o644)
+            engine.ensure(config)
+            tick()
+
+        @dbus.service.method(BUS, in_signature="s", out_signature="u", sender_keyword="sender")
+        @api_error
+        def Launch(self, payload: str, sender: str = "") -> int:
+            uid = authorize(sender, False)
+            if len(payload) > 65536:
+                raise IsolationError("Launch request too large")
+            value = json.loads(payload)
+            if set(value) != {"id", "files", "session"}:
+                raise IsolationError("Invalid launch request")
+            identifier = app_id(value["id"])
+            tick()
+            health = inspect(engine, uid)
+            # A blocked, intact namespace is safe to launch offline. Unknown integrity isn't.
+            if health["state"] not in {"ACTIVE", "BLOCKED"}:
+                raise IsolationError("Isolation environment not verified; launch refused")
+            app = validate_app(registry["apps"][identifier], uid)
+            process = launch(app, uid, value["files"], value["session"])
+            children[identifier] = process
+            return process.pid
+
+        @dbus.service.method(BUS, in_signature="", out_signature="s", sender_keyword="sender")
+        @api_error
+        def Diagnostics(self, sender: str = "") -> str:
+            uid = authorize(sender, False)
+            health = inspect(engine, uid)
+            # Private detailed data remains in GUI unless allowlist-exported.
+            health["connections"] = run(["/usr/sbin/ip", "netns", "exec", "vai-direct", "/usr/bin/ss", "-tupn"], timeout=5)
+            health["routes4"] = run(["/usr/sbin/ip", "-4", "route", "show", "table", "42760"])
+            health["routes6"] = run(["/usr/sbin/ip", "-n", "vai-direct", "-6", "route", "show"])
+            health["dns"] = Path("/etc/netns/vai-direct/resolv.conf").read_text()
+            return json.dumps(health)
+
+    name = dbus.service.BusName(BUS, bus=bus, do_not_queue=True)
+    service = Service(name, OBJECT)
+    loop = GLib.MainLoop()
+
+    def stop() -> bool:
+        try:
+            if engine.marker.exists():
+                engine.block()
+        finally:
+            loop.quit()
+        return False
+
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, stop)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, stop)
+    GLib.timeout_add_seconds(2, tick)
+    tick()
+    loop.run()
+    _ = service

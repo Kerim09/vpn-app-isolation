@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "dns": ["9.9.9.9", "149.112.112.112"],
+  "interfaces": [],
+  "prefer": "metric",
+  "log_level": "INFO"
+}
