@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": "0.1.1",
-  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46125028127",
-  "commit": "b889f2464be84d7c7a3817880e2a5eac3f90255f",
+  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46126298213",
+  "commit": "b8f1bda8a516edc95ce483de9a716b9d6d36f0a1",
   "environment": "Ubuntu 24.04 ephemeral VM, private mount/net/PID namespaces and private UFW; additional fresh Engine nested lab",
   "jobs": [
     {
@@ -224,6 +224,14 @@
       "status": "PASS"
     },
     {
+      "name": "Engine: daemon-umask DNS/NSS bindings readable after UID drop",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: namespace diagnostics run through pinned unprivileged entry",
+      "status": "PASS"
+    },
+    {
       "name": "Engine: host default route unchanged",
       "status": "PASS"
     },
@@ -261,5 +269,6 @@
     "No actual MAX/Plasma/VPN client",
     "Resolver uses actual getaddrinfo through per-child bind fixture; full installed NM/Polkit/systemd lifecycle pending",
     "No raw packets or owner diagnostics exported"
-  ]
+  ],
+  "post_build_unit_tests": 41
 }

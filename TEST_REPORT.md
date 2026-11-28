@@ -1,15 +1,62 @@
-# Test report — 0.1.1 candidate
+# Test report — 0.1.1 experimental patch
 
-## Current continuation milestone
+Statuses: **PASS / FAIL / BLOCKED / NOT RUN**. Implemented code and injected tests do not establish actual MAX isolation.
 
-- **PASS:** 41 local tests after building the current-version DEB/.run. New negative cases cover final route probe failure, incomplete marker, wrong boot, replaced namespace/veth, failed offline identity observation, privileged child inode pin, D-Bus refusal/revocation and current-version artifact metadata/source bytes.
-- **FAIL reproduced before fix:** five of the first six new diagnostic tests returned ACTIVE on failed route query or unverified ownership. The corrected tests pass; this is fault injection, not evidence of a host packet leak.
-- **PASS:** Python/shell/XML/desktop checks (36 Python files), offscreen GUI 0.1.1, installer --check/--dry-run, DEB build and unprivileged Python wheel metadata build 0.1.1.
-- **PASS:** expanded hosted-kernel job in run 46122953589 (69a05b9), including actual namespace rebinding and child refusal.
-- **FAIL (corrected):** same run stopped before package build because Python 3.12 rejected too many statically nested context managers in the expanded mocked API test. Python 3.14 local tests passed. Replaced the test patch nest with ExitStack; follow-up run 46123399679 at 19b0d43 has both jobs PASS (37 post-build tests and 22 private-kernel cases). This is a test compatibility failure, not a passing package job.
-- **BLOCKED/NOT RUN:** working-host root/network/MAX/physical/Plasma and live package lifecycle acceptance. No working network or existing MAX isolation modified.
+## Current evidence
 
-The earlier 0.1.0 evidence below is historical and does not certify this new patch. Current artifact tests intentionally ignore old 0.1.0 binaries.
+- **PASS, local:** 41 post-build unit/package tests; Python/shell/XML/desktop and tracked credential checks (36 Python files); Qt offscreen startup; current .run --help/--check/--dry-run; DEB/.run build and SHA256SUMS verification. Python wheel version 0.1.1 was also built unprivileged earlier in this continuation. No working-host network/launcher changes.
+- **PASS, actual private kernel:** 62 cases in Ubuntu 24.04 ephemeral VM, commit b8f1bda8a516edc95ce483de9a716b9d6d36f0a1, [Actions 46126298213](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46126298213). Both jobs PASS, including 41 post-build tests, exact package build and offscreen GUI.
+- Private kernel cases cover no main-table fallback, UFW permissions/idempotence/removal/reload/disable, direct TCP/UDP with host VPN default, established streams under revoke/reload/forced virtual route, exact IPv6 drop counters, controlled AF_PACKET positive/zero-isolated-payload observations, real libc DNS queries/failure/recovery with controlled peers, unmasked/masked broker controls and credential/capability drop.
+- Ownership cases perform a real namespace bind rebind, reject stale child inode and restore the binding. The final-route fault is injected and must yield ERROR.
+- Fresh nested Engine lab invokes actual ensure/reconcile/block/reuse with real UFW/kernel operations and packets. It checks first startup, unchanged host default, isolated-only IPv6 disable, UFW off/recovery, changed/incomplete ownership refusal, DNS/NSS readability after UID drop under daemon umask 0077, and pinned unprivileged diagnostics. **Only physical discovery is injected** because synthetic veth is not real hardware. DNS/NSS mount setup is a trusted per-child fixture, not full installed NM integration.
+
+Exact sanitized case names, commit and job results: [ci-evidence-0.1.1.json](docs/ci-evidence-0.1.1.json). Raw runner logs remain ignored under .local; no owner routes, captures or journals are published. The evidence does not certify actual hardware, real VPN clients, live D-Bus authorization or MAX.
+
+## Failures found and corrected
+
+| Finding | Reproduction and final scope |
+|---|---|
+| False ACTIVE after final route probe failure / unverified runtime | Five new diagnostic regressions initially failed. Initialize every required check false, fail on observation errors and verify ready/boot/inode/veth/gateway. Unit fault injection plus real private ownership/rebind checks PASS. No working-host leak was measured. |
+| Python 3.12 test nesting | Run 46122953589 built kernel tests successfully but unit harness failed to compile. ExitStack fixed portability; later build jobs PASS. |
+| First-use missing FIB table | Run 46124795657 at 062b679 failed actual fresh reconcile (`ip route flush table 42760`, exit 2). Guard stayed closed. Materialize unreachable default before flush; subsequent first-start/reuse/packet tests PASS. |
+| Namespace diagnostics after failed ownership | Review found unchecked root namespace reads. Refuse unverified identity, use fixed pinned UID-drop tools. Unit/API checks and real nested-lab tool invocation PASS. |
+| DNS/NSS unreadable after drop | Ordinary temporary-file reproduction confirmed write_text under umask 0077 creates 0600 files. Explicit descriptor mode 0644 preserves source inode. Unit and actual bound non-root reads PASS; private state permissions unchanged. |
+| Build-account tar metadata | Archive normalization and exact six-file manifest tests PASS. Current package/source/version correspondence checked, old artifacts ignored. |
+
+## Remaining mandatory acceptance
+
+| Scenario on target Ubuntu/Plasma system | Status |
+|---|---|
+| Physical Wi-Fi only / Ethernet only / both / metrics and failover | BLOCKED |
+| Real VPN on/off/reconnect/new interface, DHCP/gateway/Wi-Fi changes | BLOCKED |
+| MAX main/children/TCP/UDP/DNS/IPv6/menu/URL/single-instance/update | BLOCKED |
+| Real proxy/portal/custom IPC, native Electron sandbox, live Polkit denied/inactive/other UID | BLOCKED |
+| Working-host UFW/VPN/Docker coexistence and continuous transition captures | BLOCKED |
+| Installed systemd SIGTERM/SIGKILL, NM restart, GUI crash | NOT RUN |
+| Reboot/suspend/resume, Wayland/X11, native Plasma tray/login/autostart | NOT RUN |
+| Reinstall/update/rollback/full uninstall and foreign-resource preservation | NOT RUN |
+| Ubuntu 24.04 and 26.04 complete desktop/hardware matrix | NOT RUN; hosted 24.04 and local 26.04 checks are partial evidence only |
+
+Exact safe VM commands, expected outcomes and snapshot rollback are in [docs/TESTING.md](docs/TESTING.md). No privileged lab was run against the working network; existing MAX isolation is preserved. Stable release remains blocked. Interrupted same-boot creation still requires explicit ownership review/manual repair and remains closed.
+
+## Reproduction without host network mutation
+
+```bash
+python3 scripts/check.py
+python3 scripts/build.py
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+(cd dist && sha256sum -c SHA256SUMS)
+./install.sh --check
+./install.sh --dry-run
+```
+
+For root/kernel checks, only after reviewing the script inside a disposable VM:
+
+```bash
+sudo ./scripts/vm-kernel-test.sh --disposable-vm
+```
+
+Private namespace exit is the lab rollback; the actual installed lifecycle requires VM snapshot rollback. A single observed external IP is not acceptance.
 
 # Historical 0.1.0 evidence
 
@@ -73,29 +120,3 @@ Safe VM procedures and expected evidence are in docs/TESTING.md. No stable-produ
 ## Published artifact verification
 
 Release source/tag **cd29d1a**, [Actions run 46121411992](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46121411992): both jobs PASS (same 24 unit/package and 19 synthetic cases). Published [v0.1.0 prerelease](https://github.com/Kerim09/vpn-app-isolation/releases/tag/v0.1.0), draft=false/prerelease=true. All three assets' uploaded sizes and GitHub SHA256 digests match local files. Exact public asset hashes and URLs are in docs/release-evidence.json. Local dist is intentionally ignored. Actual host installation was not performed.
-
-## Established-flow / IPv6 lab extension (pending execution)
-
-Added scripts/transition_lab.py under the existing private UFW/mount/net/PID lab. New real tests will cover IPv6 TCP/UDP with exact nft drop-counter increments, preexisting TCP/UDP streams under empty guard/UFW reload/forced virtual egress/UFW disable, recovery through permitted egress and an in-memory AF_PACKET capture on the synthetic VPN. An outside-namespace positive control must both exchange data and appear in that capture before a zero-isolated-payload result can pass. No packets or dumps from the working host are collected. Local status: syntax/source PASS, embedded server/client code compiled without execution; new privileged cases NOT RUN until CI. DNS resolution is still NOT RUN; UDP/53 transport is not resolver evidence.
-
-## Verified transition milestone
-
-[Run 46123706051](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46123706051), commit **180c239**, both jobs PASS: 37 post-build tests, **41 actual synthetic kernel cases**. IPv6 positives/counter-backed drops, established TCP/UDP under guard close/reload/route-to-VPN/UFW disable, outside-namespace and capture positive controls, zero isolated payload observed on the synthetic VPN, and new allowed-uplink sessions all passed. Exact sanitized evidence is docs/ci-evidence-0.1.1.json. This does not certify hardware, real VPN clients or transition behavior of MAX.
-
-Next DNS extension NOT RUN: controlled DNS responders in both private peers, actual getaddrinfo with per-child resolver/NSS binds and known broker masks after UID drop, negative/recovery cases and a positive unmasked desktop-UID broker control. The old generic broker test lacked an explicit readable/writable socket precondition; its private fixture now has 0777 mode so denial depends on masking, while the new resolver test independently demonstrates unmasked reachability first. Old capability results remain valid; earlier broker-mask evidence had this coverage limit.
-
-## Verified resolver milestone
-
-[Run 46124248188](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46124248188), **6cec99f**: both jobs PASS, 37 post-build tests and **49 actual synthetic kernel cases**. Real libc getaddrinfo succeeds through the direct controlled resolver after child credential drop and broker masking, fails under closed guard/forced forbidden egress, produces no isolated query at the working VPN-side resolver, and recovers. An unmasked desktop-UID socket control and outside DNS through the unchanged host VPN default both pass. Exact sanitized evidence updated in docs/ci-evidence-0.1.1.json. Resolver mount setup is a trusted test fixture; full NetworkManager/daemon integration is not inferred.
-
-Next full Engine startup/reuse/stop/UFW-off/incomplete-state tests NOT RUN. They run in a second nested private lab using actual Engine kernel commands and UFW, with only physical discovery injected (a synthetic veth cannot pass real hardware classification). DNS config files use an internal trusted temporary namespace_root constructor dependency; it is not a D-Bus/config parameter and production still uses /etc/netns. Effective resolver mounting is covered separately above. This closes a gap in earlier tests, which assembled the topology directly rather than invoking Engine.ensure/reconcile.
-
-## Fresh startup failure found (corrected code, recheck pending)
-
-Run 46124795657 / **062b679**: build/37 tests PASS; the existing 49 kernel cases PASS and fresh Engine.ensure PASS, but the first actual Engine.reconcile FAILed at `ip route flush table 42760` (exit 2): adding the policy rule had not created the FIB table. The old unit suite and manually assembled lab did not catch this first-use availability bug. The guard stayed closed; no permissive fallback occurred. Added idempotent unreachable-route materialization before flush and a missing-table regression. Corrected full lifecycle results pending.
-
-After the missing-FIB fix, [run 46125028127](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46125028127), **b889f24**, both jobs PASS: 38 post-build tests and **60 actual private-kernel cases**. All eleven fresh Engine lifecycle cases passed, including first packet, unchanged host default, namespace-only IPv6 disable, stop/reuse, UFW off/recovery, wrong ownership and incomplete-state refusal.
-
-Final review also found that Diagnostics did not stop at failed ownership checks. It now refuses unverified namespace data, and fixed ss/IPv6 tools run through the same inode-pinned credential-drop entrypoint as launch. New unit checks and a real nested-lab diagnostic invocation were added; final recheck pending. The installer tar also normalizes UID/GID/account/mode metadata and tests an exact release-file manifest, preventing build-account metadata or unrelated files in the payload.
-
-Code review found a second first-use availability issue: service umask 0077 made freshly written resolver/NSS sources mode 0600; per-netns bind mounts preserve that mode after UID drop. Reproduced with ordinary temporary files under umask 0077. The writer now explicitly uses 0644 for public resolver/NSS data while retaining its inode for live bind updates; state remains 0600/0700. Added unit regression and an actual nested-lab read test after drop under daemon-identical umask. The private fixture also creates public /run resolver-symlink parent directories explicitly; it never chmods the owner's /run. Final hosted results pending.

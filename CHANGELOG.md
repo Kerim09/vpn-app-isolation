@@ -1,6 +1,7 @@
 # Changelog
 
-## 0.1.1 — unreleased experimental patch
+## 0.1.1 — 2026-11-28 (experimental prerelease)
+- Verification: 41 post-build tests and 62 actual private-kernel cases PASS in run 46126298213; real hardware/MAX/desktop and installed lifecycle remain BLOCKED/NOT RUN.
 - Keep app-visible resolver/NSS sources 0644 despite the daemon umask 0077; preserve their inode for mounted live updates and retain private state permissions.
 - Refuse namespace diagnostics on unverified ownership and run fixed tools through the pinned credential-drop entrypoint.
 - Normalize installer tar ownership/modes and verify an exact payload manifest; no build-account metadata is embedded.
