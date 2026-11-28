@@ -71,7 +71,8 @@ class PolicyTests(unittest.TestCase):
 
     def test_named_ufw_permission(self):
         self.assertEqual(ufw_permission('eth0').count('vpn-app-isolation'), 1)
-        self.assertIn('delete', ufw_permission('eth0', delete=True))
+        command = ufw_permission('eth0', delete=True)
+        self.assertEqual(command[2:5], ['route','delete','allow'])
 
     def test_configuration_rejects_unknown_keys(self):
         with tempfile.TemporaryDirectory() as name:

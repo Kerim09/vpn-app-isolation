@@ -38,6 +38,6 @@ def guard_update(uplink: Uplink | None) -> str:
 
 def ufw_permission(name: str, *, delete: bool = False) -> list[str]:
     interface_name(name)
-    return ["/usr/sbin/ufw", *( ["--force", "delete"] if delete else []),
-            "route", "allow", "in", "on", VETH, "out", "on", name,
+    return ["/usr/sbin/ufw", *( ["--force"] if delete else []),
+            "route", *( ["delete"] if delete else []), "allow", "in", "on", VETH, "out", "on", name,
             "from", SUBNET, "comment", "vpn-app-isolation"]

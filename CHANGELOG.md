@@ -15,3 +15,4 @@
 - Added desktop-user pidfd/SIGTERM restart of observed process trees and Polkit-controlled service boot activation without stopping current protection.
 - Fixed fail-closed diagnostics compatibility with nft JSON iface_index values rendered as names; added regression test after hosted inspector failure.
 - Added opt-in/hosted real-UFW synthetic integration tests with private configuration mounts, covering permission lifecycle and retained guard.
+- Corrected UFW route-rule deletion order after real integration failure; refuse initial adoption of reserved-veth firewall rules.

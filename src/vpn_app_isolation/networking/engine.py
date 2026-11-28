@@ -26,6 +26,8 @@ class Engine:
 
     def _check_free(self) -> None:
         """Never adopt or flush a resource just because it has our desired name."""
+        if not self.marker.exists() and VETH in self.run(["/usr/sbin/ufw", "show", "added"]):
+            raise IsolationError("Reserved interface is referenced by existing UFW rules; refusing adoption")
         links = json.loads(self.run(["/usr/sbin/ip", "-j", "link", "show"]))
         rules = json.loads(self.run(["/usr/sbin/ip", "-j", "-4", "rule", "show"]))
         routes = json.loads(self.run(["/usr/sbin/ip", "-j", "-4", "route", "show", "table", "all"]))
