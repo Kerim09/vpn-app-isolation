@@ -79,7 +79,7 @@ Close isolated apps normally, then remove only this manager:
 
 ```bash
 ./uninstall.sh --dry-run
-sudo ./uninstall.sh
+sudo ./uninstall.sh --purge
 ```
 
-Expected: project service/owned namespace/veth/rules/table/guard/package removed; original user launchers restored; UFW/VPN/Docker/LXC and foreign rules preserved. Private settings/backups intentionally remain. Teardown refuses running processes, changed namespace identity, foreign aliases/rules or unknown files. On refusal keep the backup and diagnose; never bypass with broad flush/reset. For complete reversal of all external/manual test changes use the prepared VM snapshot. Existing legacy MAX isolation was not changed by this installation or migration tooling.
+Expected: project service/owned namespace/veth/rules/table/guard/package removed; original user launchers restored; UFW/VPN/Docker/LXC and foreign rules preserved. With --purge, owned global autostart/dispatcher/config conffiles are removed too; private recovery backups and per-user settings intentionally remain. Without --purge, standard dpkg remove retains conffiles; TryExec skips a missing GUI and the dispatcher exits if the daemon is absent. Teardown refuses running processes, changed namespace identity, foreign aliases/rules or unknown files. On refusal keep the backup and diagnose; never bypass with broad flush/reset. For complete reversal of all external/manual test changes use the prepared VM snapshot. Existing legacy MAX isolation was not changed by this installation or migration tooling.

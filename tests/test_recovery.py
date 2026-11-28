@@ -70,3 +70,13 @@ class MaintenanceOrderTests(unittest.TestCase):
         with patch.object(maintenance.os,'geteuid',return_value=0),patch.object(maintenance,'Engine',return_value=engine),patch.object(maintenance,'restore_launchers',side_effect=lambda:events.append('restore')):
             maintenance.remove()
         self.assertEqual(events,['preflight','restore','remove'])
+
+
+class LauncherInputShapeTests(unittest.TestCase):
+    def test_file_arguments_require_a_list_before_field_expansion(self):
+        from types import SimpleNamespace
+        from vpn_app_isolation.daemon.launch import launch_command
+        with patch('pwd.getpwuid',return_value=SimpleNamespace(pw_gid=1000,pw_dir='/home/test',pw_name='test')):
+            for value in ['file:///tmp/a',{},None]:
+                with self.assertRaises(IsolationError):
+                    launch_command({},1000,value,{},namespace_inode=42)

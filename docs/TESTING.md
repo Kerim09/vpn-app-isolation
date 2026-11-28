@@ -9,7 +9,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 python3 scripts/check.py
 python3 scripts/build.py
 ./install.sh --dry-run
-./dist/VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run --dry-run
+./dist/VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run --dry-run
 mkdir -p .local/runtime
 chmod 700 .local/runtime
 PYTHONPATH=src XDG_RUNTIME_DIR="$PWD/.local/runtime" QT_QPA_PLATFORM=offscreen \
@@ -93,3 +93,15 @@ The resolver extension supplies actual controlled DNS responses for unique `.inv
 The fresh Engine sub-lab starts in an additional private mount/net/PID namespace with its own /run and private UFW copies. It calls actual Engine.ensure/reconcile/block/reuse against a synthetic gateway and checks real packets, unchanged host defaults, isolated-only IPv6 disable, service-style stop/restart, UFW off/recovery and incomplete/changed state refusal. Only hardware discovery is injected. An internal constructor-only namespace_root points DNS file writes at a private temporary tree so /etc/netns on the host is never written; it is not exposed to GUI or D-Bus. Resolver bindings are tested by the separate libc fixture. Namespace exit is the rollback for all resources. Full installed systemd/Polkit/NetworkManager behavior still needs target-VM acceptance.
 
 The fresh Engine lab uses service umask 0077 and verifies that its DNS/NSS sources are readable after actual UID drop through private binds; it also invokes the two fixed namespace diagnostic tools through the pinned credential-drop entrypoint. Neither test exposes a caller-selected root command or changes the owner’s /etc or /run.
+
+## 0.1.2 recovery, virtual transitions and installed lifecycle
+
+The nested Engine lab enumerates mutation boundaries and actually SIGKILLs a forked worker at each one during ensure/reconcile/remove. The parent runs the fixed stop hook, checks closure, retries, sends real direct packets and removes twice. Corrupt guard/journal, foreign alias/namespace rebind and foreign policy-rule cases refuse unsafe deletion. This is fault scheduling around real kernel operations, not simulated successful command results.
+
+Two synthetic uplinks use actual netlink address/default-route observations and packets. Only hardware membership and nmcli device classification are supplied by the fixture. Link return explicitly restores the main route as NM/DHCP would; the manager never guesses a missing gateway. Unknown VPN is created after protection is configured; forced egress must increment an actual guard DROP counter while an outside control reaches the endpoint.
+
+Proxy tests perform actual HTTP CONNECT/SOCKS5 handshakes outside, then require TCP-connect failure from the dropped UID. Known filesystem brokers have reachable positive controls and masked negatives. A real private D-Bus daemon activates a service outside the app namespace; masking must block that activation. A custom Unix network relay deliberately remains reachable and forwards a real private-WAN response: this documents a model limitation, not successful arbitrary-malware containment.
+
+The installed-lifecycle CI job builds a clean Ubuntu 24.04 rootfs using signed Ubuntu apt metadata and boots systemd-nspawn inside the separate ephemeral VM with private network/own /etc,/run,/var/lib. It installs a hash-verified 0.1.1 installer and the current artifact, invokes actual system bus/Polkit/NM/UFW/systemd/package lifecycle and GUI singleton. Authorized bus paths use a temporary explicit VM-only Polkit rule; inactive denial uses the production policy. Native Plasma session authorization, tray protocol/display and actual MAX are not inferred. These results must be recorded separately after execution. No privileged test may be run on the working desktop.
+
+Local virtualization read-only audit: qemu/virsh absent, /dev/kvm absent, capabilities zero and sandbox restrictions active; no host installation or privilege bypass was attempted. The hosted VM and nested systemd-container alternative are used instead.

@@ -2,6 +2,7 @@
 Type=Application
 Name=VPN App Isolation Tray
 Exec=/usr/bin/vpn-app-isolation --tray
+TryExec=/usr/bin/vpn-app-isolation
 Icon=io.github.Kerim09.VpnAppIsolation
 Terminal=false
 StartupNotify=false

@@ -19,7 +19,7 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 
 - P0: complete docs/TESTING.md on both Ubuntu versions, actual Wi-Fi/Ethernet, relevant VPNs, MAX and packet capture including established flows and transition windows.
 - P0: actual session Polkit denial/other UID, portals/broker masks/NSS, native Chromium sandbox and cgroup lifecycle checks.
-- P0: journaled automatic interrupted-creation recovery and retryable removal implemented for 0.1.2; expanded real crash/ownership tests pending hosted execution.
+- PASS for modern schema-2 recovery/removal: 152 real kernel cases including 46 actual SIGKILL boundaries at 739f13a; live target matrix still required. Legacy unidentifiable partial state remains review-only.
 - P1: real Plasma service-autostart and pidfd restart validation; detached descendants, pinned launcher migration/desktop update detection and customized XDG restoration.
 - P1: full install/update/rollback/remove acceptance and reviewed cleanup of retained user preferences/recovery state.
 - P2: verified Flatpak/Snap/AppImage, per-app namespaces, multiple users, stronger IPC/AppArmor enforcement.
@@ -37,3 +37,11 @@ Next: execute mandatory VM matrix on actual Plasma/MAX/physical uplinks. Stable 
 - PASS: pinned unprivileged diagnostics, DNS/NSS reads under daemon umask and normalized installer payload (run 46126298213; 41 tests / 62 kernel cases).
 - PASS: v0.1.1 prerelease published at 5246abd; final CI 46126537671 PASS and all three asset digests verified.
 - Next: actual hardware/MAX/installed-service acceptance in a separate target VM.
+
+## 0.1.2 current milestone
+
+- PASS: automatic modern partial rollback/retry, idempotent teardown, corrupt guard/journal quarantine, foreign alias/namespace/policy refusal; 46 actual SIGKILL checkpoints.
+- PASS: actual virtual Ethernet/Wi-Fi metric/preference/gateway/loss/recovery, new unknown VPN DROP counter, proxy TCP deny, broker masks and real D-Bus activation negatives. Hardware membership/NM type classification is explicitly injected.
+- PASS: local diagnostic read-only run, migration plan inventory, legacy backup read-only inventory, unit backup/apply/rollback against temporary fixtures.
+- IN PROGRESS: booted installed-service/package lifecycle, purge and failure-path review; final 0.1.2 artifacts/CI/prerelease.
+- BLOCKED/NOT RUN: actual MAX, physical radio/cable, real VPN clients, native Plasma Wayland/X11/tray/login, reboot/resume and existing desktop/UFW/Docker coexistence.

@@ -80,6 +80,17 @@ def main():
     proc=Path('/proc')/str(pid)
     text=(proc/'status').read_text()
     verdict('actual child UID namespace and capabilities',proc.joinpath('ns/net').stat().st_ino==old_inode and 'Uid:\t1000\t1000\t1000\t1000' in text and 'CapEff:\t0000000000000000' in text and 'CapBnd:\t0000000000000000' in text and 'NoNewPrivs:\t1' in text)
+    daemon_pid=int(command(['systemctl','show','vpn-app-isolation','--property=MainPID','--value']).stdout)
+    os.kill(daemon_pid,signal.SIGSTOP)
+    helper=Path('/usr/lib/vpn-app-isolation/vpn_app_isolation/daemon/maintenance.py')
+    saved_helper=helper.with_suffix('.ci-backup')
+    helper.rename(saved_helper)
+    try:
+        command(['nft','add','element','inet','vai_guard','physical','{','1','}'])
+        broken=command(['/bin/sh','/usr/lib/vpn-app-isolation/block.sh'],False)
+        verdict('kernel stop revocation survives broken Python helper',broken.returncode!=0 and 'elements' not in command(['nft','list','set','inet','vai_guard','physical']).stdout)
+    finally:
+        saved_helper.rename(helper);os.kill(daemon_pid,signal.SIGCONT)
     override=Path('/etc/systemd/system/vpn-app-isolation.service.d')
     override.mkdir(parents=True,exist_ok=True)
     (override/'ci-restart.conf').write_text('[Service]\nRestart=no\n')
@@ -111,15 +122,19 @@ def main():
     # Real installed Qt and singleton IPC, no native Plasma tray in container.
     runtime=Path('/run/user/1000');runtime.mkdir(parents=True,exist_ok=True);runtime.chmod(0o700);os.chown(runtime,1000,1000)
     gui_command=['runuser','-u','vai-test','--','env','QT_QPA_PLATFORM=offscreen','XDG_RUNTIME_DIR=/run/user/1000','/usr/bin/vpn-app-isolation','--tray']
-    gui=subprocess.Popen(gui_command,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    gui_log=Path('/report/gui.log').open('w')
+    gui=subprocess.Popen(gui_command,stdout=gui_log,stderr=gui_log)
     try:
         for _ in range(40):
             if (runtime/'vpn-app-isolation.sock').exists(): break
             time.sleep(.1)
         second=command(gui_command,False,5)
+        if gui.poll() is not None or second.returncode!=0:
+            gui_log.flush()
+            print(Path('/report/gui.log').read_text(),second.stderr,flush=True)
         verdict('installed GUI tray-mode singleton IPC',gui.poll() is None and second.returncode==0)
     finally:
-        gui.terminate();gui.wait(timeout=5)
+        gui.terminate();gui.wait(timeout=5);gui_log.close()
     verdict('GUI exit leaves service protection running',active('vpn-app-isolation'))
     autostart=Path('/etc/xdg/autostart/io.github.Kerim09.VpnAppIsolation.desktop').read_text()
     verdict('installed XDG tray autostart entry','--tray' in autostart and 'Exec=' in autostart)
@@ -137,8 +152,9 @@ def main():
     command(['/bin/bash',str(ROOT/'update.sh'),'--rollback',str(rollback)],timeout=120)
     verdict('actual rollback installs previous package',command(['dpkg-query','-W','-f=${Version}','vpn-app-isolation']).stdout=='0.1.1' and active('vpn-app-isolation'))
     command(['/bin/bash',str(new)],timeout=120)
-    command(['/bin/bash',str(ROOT/'uninstall.sh')],timeout=120)
+    command(['/bin/bash',str(ROOT/'uninstall.sh'),'--purge'],timeout=120)
     verdict('actual uninstall removes owned runtime',not Path('/run/netns/vai-direct').exists() and not Path('/usr/bin/vai-daemon').exists())
+    verdict('purge removes owned global autostart dispatcher and config',not Path('/etc/xdg/autostart/io.github.Kerim09.VpnAppIsolation.desktop').exists() and not Path('/etc/NetworkManager/dispatcher.d/90-vpn-app-isolation').exists() and not config.exists())
     verdict('uninstall preserves foreign UFW and nft rules','vai-foreign-fixture' in command(['ufw','show','added']).stdout and command(['nft','list','table','inet','foreign_fixture']).returncode==0)
     verdict('uninstall retains private backups',backups.exists())
     policy.unlink()
@@ -153,10 +169,11 @@ if __name__=='__main__':
         main()
     except BaseException as exc:
         debug=[]
-        for debug_command in [['systemctl','list-jobs','--no-pager'],['systemctl','status','dbus','polkit','NetworkManager','vpn-app-isolation','--no-pager'],['journalctl','-b','-n','65','--no-pager']]:
+        for debug_command in [['ldd','/usr/lib/vpn-app-isolation/vendor/PySide6/Qt/lib/libQt6Gui.so.6'],['systemctl','list-jobs','--no-pager'],['systemctl','status','dbus','polkit','NetworkManager','vpn-app-isolation','--no-pager'],['journalctl','-b','-n','65','--no-pager']]:
             try:
                 debug.append(command(debug_command,False,10).stdout)
             except Exception: pass
+        if Path('/report/gui.log').exists():debug.append(Path('/report/gui.log').read_text())
         Path('/report/debug.txt').write_text('\n'.join(debug))
         CHECKS.append({'name':'lifecycle completion: '+type(exc).__name__+': '+str(exc)[:180],'status':'FAIL'})
     finally:

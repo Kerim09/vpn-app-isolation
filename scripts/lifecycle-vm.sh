@@ -16,7 +16,11 @@ chmod 0755 "$vai_lab/root"
 printf '#!/bin/sh\nexit 101\n' > "$vai_lab/root/usr/sbin/policy-rc.d"
 chmod 755 "$vai_lab/root/usr/sbin/policy-rc.d"
 printf 'deb https://archive.ubuntu.com/ubuntu noble main universe\ndeb https://archive.ubuntu.com/ubuntu noble-updates main universe\n' > "$vai_lab/root/etc/apt/sources.list"
-systemd-nspawn --quiet --register=no -D "$vai_lab/root" /bin/sh -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 python3-dbus python3-gi iproute2 nftables ufw network-manager policykit-1 util-linux desktop-file-utils libegl1 libopengl0' > "$vai_lab/apt.log" 2>&1 || { tail -30 "$vai_lab/apt.log"; exit 1; }
+mapfile -t vai_gui_dependencies < "$vai_source/packaging/gui-dependencies.txt"
+for vai_dependency in "${vai_gui_dependencies[@]}"; do
+    [[ "$vai_dependency" =~ ^[a-z0-9][a-z0-9+.-]*$ ]] || exit 1
+done
+systemd-nspawn --quiet --register=no -D "$vai_lab/root" /bin/sh -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 python3-dbus python3-gi iproute2 nftables ufw network-manager policykit-1 util-linux desktop-file-utils "$@"' sh "${vai_gui_dependencies[@]}" > "$vai_lab/apt.log" 2>&1 || { tail -30 "$vai_lab/apt.log"; exit 1; }
 # Dependency staging above uses the ephemeral runner's network; the booted test
 # container below has its own network and receives no host network devices.
 rm "$vai_lab/root/usr/sbin/policy-rc.d"

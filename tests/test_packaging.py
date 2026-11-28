@@ -68,3 +68,5 @@ class PackagingTests(unittest.TestCase):
                 self.assertEqual((item.uid,item.gid,item.uname,item.gname),(0,0,'root','root'))
                 self.assertFalse(item.mode & 0o022)
             self.assertEqual(archive.extractfile('VERSION').read().decode().strip(),__version__)
+            for name in ['install.sh','update.sh','uninstall.sh']:
+                self.assertEqual(archive.extractfile(name).read(),(ROOT/name).read_bytes())

@@ -2,13 +2,15 @@
 
 A Qt 6 application manager for Ubuntu. Enrolled applications launch inside a network namespace with direct-only access through positively verified Ethernet/Wi-Fi interfaces. Other applications retain their existing routing, including VPN use.
 
-**0.1.1 is an experimental prerelease. Mandatory system acceptance is NOT RUN/BLOCKED. Do not replace existing MAX isolation on a working computer before disposable-VM validation.** [Evidence](TEST_REPORT.md) · [Security boundaries](SECURITY.md) · [Русский](README.md).
+**0.1.2 is an experimental prerelease candidate pending available checks. Mandatory system acceptance is NOT RUN/BLOCKED. Do not replace existing MAX isolation on a working computer before disposable-VM validation.** [Evidence](TEST_REPORT.md) · [Security boundaries](SECURITY.md) · [Русский](README.md).
 
 The source implements a namespace/veth engine, dedicated policy table with terminal unreachable fallback protection, scoped UFW route grants, a persistent nft drop guard/NAT, blocked isolated IPv6, explicit DNS/NSS configuration, sender-bound system D-Bus/Polkit service, unprivileged GUI/tray, XDG Autostart, app discovery and reversible desktop overrides. Unit tests and offscreen GUI checks run without root. Actual kernel isolation and MAX operation have not been certified.
 
 0.1.1 fixes first-use routing-table creation and DNS/NSS permissions after UID drop. Any failed environment observation refuses launch. The service verifies boot ID, namespace inode and veth ifindex; the child checks the pinned inode again after entering the namespace.
 
-41 tests and 62 actual kernel/UFW cases passed in a synthetic Ubuntu 24.04 VM lab; this is not actual MAX or physical-interface acceptance.
+0.1.2 adds ownership-checked automatic rollback/retry of interrupted creation and idempotent teardown. Modern journals, namespaces, staged/tagged veths and guard tables are tied together; foreign replacements refuse adoption. Damaged journals/guards quarantine owned veths. Unidentifiable legacy partial state still requires review.
+
+152 actual kernel/UFW cases passed, including 46 SIGKILL boundaries, conditional uplink changes, newly created VPN egress, DNS, HTTP/SOCKS and actual D-Bus activation. Hardware/NM classification for virtual uplinks is a fixture. A custom filesystem Unix network relay remains a documented bypass for intentionally malicious same-UID apps. This is not real MAX or physical-device acceptance.
 
 The GUI offers Overview, Applications, Settings and Diagnostics. Installed MAX desktop entries are discovered and offered for enrollment. Native/DEB is the first backend. Flatpak/Snap/AppImage are explicitly unsupported. Restart of the observed process tree uses user-owned pidfds; per-app namespaces, multiple enrolled users and mandatory control of manually launched binaries are not implemented.
 
@@ -20,11 +22,11 @@ Download the `.run` and `SHA256SUMS` from [Releases](https://github.com/Kerim09/
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS
-chmod +x VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run
-./VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run --dry-run
-./VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run --check
+chmod +x VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run
+./VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run --dry-run
+./VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run --check
 # In a prepared test VM only:
-sudo ./VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run
+sudo ./VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run
 vpn-app-isolation
 ```
 
@@ -44,3 +46,5 @@ python3 scripts/build.py
 Source GUI: `PYTHONPATH=src .venv/bin/python -m vpn_app_isolation.gui.main`. The read-only audit command is `python3 scripts/audit.py --output .local/audit/manual.json`; raw output is private and must never be uploaded. GUI export allowlists check statuses only, omitting routes, addresses, paths, PIDs, connections and journals.
 
 [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Roadmap](ROADMAP.md) · [Current status](PROJECT_STATUS.md). Source license: MIT. Physical egress does not rule out router-side VPN. Network namespaces do not contain arbitrary malicious same-user software with IPC access; manual binary launches bypass the manager.
+
+Read-only diagnostics: `python3 scripts/diagnose.py` saves a private 0600 report without network probes or service restarts. Only `--sanitized` output is suitable for publication. See [installation, acceptance and complete rollback commands](docs/ACCEPTANCE_UBUNTU.md) and [staged MAX handover/backup](docs/MIGRATION_MAX.md). Migration tooling never stops or edits legacy networking.

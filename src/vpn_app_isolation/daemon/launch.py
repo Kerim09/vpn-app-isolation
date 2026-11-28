@@ -17,7 +17,7 @@ SAFE_SESSION = {"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "LANG", "LC_ALL", "L
 
 def validate_app(value: dict[str, Any], uid: int) -> dict[str, Any]:
     required = {"id", "name", "executable", "arguments", "environment", "desktop", "desktop_id", "icon", "method", "supported", "reason"}
-    if set(value) != required or not value["supported"] or value["method"] not in {"DEB/native", "manual"}:
+    if set(value) != required or value["supported"] is not True or value["method"] not in {"DEB/native", "manual"}:
         raise IsolationError("Unsupported application schema/backend")
     for key in ["id", "name", "executable", "desktop", "desktop_id", "icon", "method", "reason"]:
         if not isinstance(value[key], str) or len(value[key]) > 4096 or "\x00" in value[key]:
@@ -52,7 +52,7 @@ def launch_command(app: dict[str, Any], uid: int, extra: list[str], session: dic
         raise IsolationError("Only regular desktop users may launch")
     if type(namespace_inode) is not int or namespace_inode <= 0:
         raise IsolationError("Verified namespace identity is required")
-    if len(extra) > 128 or any(not isinstance(x, str) or len(x) > 8192 or "\x00" in x or "--no-sandbox" in x or "--disable-setuid-sandbox" in x for x in extra):
+    if not isinstance(extra, list) or len(extra) > 128 or any(not isinstance(x, str) or len(x) > 8192 or "\x00" in x or "--no-sandbox" in x or "--disable-setuid-sandbox" in x for x in extra):
         raise IsolationError("Invalid file/URL arguments")
     if not isinstance(session, dict) or any(k not in SAFE_SESSION for k in session):
         raise IsolationError("Unsupported session variable")

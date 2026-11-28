@@ -23,8 +23,18 @@ echo "VPN App Isolation $vai_version. Ubuntu $VERSION_ID amd64. Target user: ${S
 echo 'Plan: install root-owned Python/Qt application, system service, Polkit, XDG tray autostart.'
 echo 'Preserve config, launcher backups and registry. No UFW reset, VPN change or MAX migration.'
 echo 'Networking remains unconfigured until explicit app enrollment. IPv4 forwarding must be reviewed separately.'
+vai_deb="$vai_root/vpn-app-isolation_${vai_version}_amd64.deb"
+if [[ ! -f "$vai_deb" ]]; then vai_deb="$vai_root/dist/vpn-app-isolation_${vai_version}_amd64.deb"; fi
 vai_missing=0
-for vai_package in python3-dbus python3-gi iproute2 nftables ufw network-manager policykit-1 desktop-file-utils; do
+vai_dependencies=(python3-dbus python3-gi iproute2 nftables ufw network-manager policykit-1 desktop-file-utils)
+if [[ -f "$vai_deb" ]]; then
+    mapfile -t vai_dependencies < <(dpkg-deb --field "$vai_deb" Depends | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]].*$//')
+else
+    echo 'Current DEB missing: full dependency verification BLOCKED'
+    vai_missing=1
+fi
+for vai_package in "${vai_dependencies[@]}"; do
+    [[ "$vai_package" =~ ^[a-z0-9][a-z0-9+.-]*$ ]] || { echo 'Invalid dependency metadata' >&2; exit 1; }
     if ! dpkg-query -W -f='${db:Status-Status}' "$vai_package" 2>/dev/null | /usr/bin/grep -qx installed; then
         echo "Missing dependency (apt will resolve): $vai_package"
         vai_missing=1
@@ -33,10 +43,6 @@ done
 if [[ "$vai_mode" == --dry-run ]]; then exit 0; fi
 if [[ "$vai_mode" == --check ]]; then exit "$vai_missing"; fi
 if [[ "$EUID" != 0 ]]; then echo 'Run sudo ./install.sh for installation; --check/--dry-run do not need root.' >&2; exit 1; fi
-vai_deb="$vai_root/vpn-app-isolation_${vai_version}_amd64.deb"
-if [[ ! -f "$vai_deb" ]]; then
-    vai_deb="$vai_root/dist/vpn-app-isolation_${vai_version}_amd64.deb"
-fi
 if [[ ! -f "$vai_deb" ]]; then echo 'Build first: python3 scripts/build.py' >&2; exit 1; fi
 vai_backup="/var/lib/vpn-app-isolation/backups/$(date -u +%Y%m%dT%H%M%SZ)-$$"
 install -d -m 0700 "$vai_backup"

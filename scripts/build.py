@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import re
 import json
 import zipfile
 from pathlib import Path
@@ -15,6 +16,9 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT/'src/vpn_app_isolation/VERSION').read_text().strip()
 NAME = 'vpn-app-isolation'
+GUI_DEPENDENCIES = (ROOT/'packaging/gui-dependencies.txt').read_text().splitlines()
+if len(set(GUI_DEPENDENCIES)) != len(GUI_DEPENDENCIES) or not all(re.fullmatch('[a-z0-9][a-z0-9+.-]*', x) for x in GUI_DEPENDENCIES):
+    raise SystemExit('Invalid GUI dependency manifest')
 
 
 def copy(source: str, dest: Path, mode: int = 0o644) -> None:
@@ -76,7 +80,7 @@ def build(out: Path) -> Path:
 Version: {VERSION}
 Architecture: amd64
 Maintainer: Kerim09 <128030854+Kerim09@users.noreply.github.com>
-Depends: python3 (>= 3.12), python3-dbus, python3-gi, iproute2, nftables, ufw, network-manager, policykit-1, systemd, util-linux, desktop-file-utils
+Depends: python3 (>= 3.12), python3-dbus, python3-gi, iproute2, nftables, ufw, network-manager, policykit-1, systemd, util-linux, desktop-file-utils, {", ".join(GUI_DEPENDENCIES)}
 Section: net
 Priority: optional
 Homepage: https://github.com/Kerim09/vpn-app-isolation

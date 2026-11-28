@@ -22,10 +22,10 @@ Audit uses exclusive-create output and 0600 permissions; raw data is sensitive. 
 python3 scripts/build.py
 cd dist
 sha256sum -c SHA256SUMS
-./VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run --check
-sudo ./VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run
+./VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run --check
+sudo ./VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run
 # Alternative (same dpkg lifecycle/dependencies):
-sudo apt install ./vpn-app-isolation_0.1.1_amd64.deb
+sudo apt install ./vpn-app-isolation_0.1.2_amd64.deb
 ```
 
 The `.run` verifies its embedded payload hash before extraction into a private mktemp directory, then invokes the local installer. It executes no downloaded scripts. Qt wheel downloads happen only during unprivileged build, with exact hashes. apt resolves normal Ubuntu dependencies. No pip runs as root. Only root actual install is supported; GUI starts separately as user or from XDG Autostart after login. There is no wait for VPN/DNS/network in GUI startup.
@@ -71,10 +71,14 @@ sudo ./uninstall.sh
 sudo apt remove vpn-app-isolation
 ```
 
-Externally edited overrides cause removal to refuse rather than overwrite user changes. Restore using the private `original.desktop` backup after reviewing it, then retry. Interrupted network creation also refuses speculative cleanup: use read-only audit/journal to inspect the partial resources, keep guard empty, and repair only after confirming ownership; do not reset UFW or flush rulesets. Full automated partial-creation repair is a known missing component.
+Externally edited overrides cause removal to refuse rather than overwrite user changes. Restore using the private `original.desktop` backup after reviewing it, then retry. Modern schema-2 interrupted creation automatically rolls back/retries only after ownership and no-live-process checks. Foreign replacements, corrupt ownership, unexpected files and unidentifiable legacy partial intents still refuse speculative cleanup. Use the read-only report and preserve backups; never reset UFW or flush foreign rules.
 
 User QSettings, private package state/backups, GUI autostart override and conffiles may remain for recovery. dpkg purge removes package conffiles, but intentionally retains private backups. Once launchers are verified restored and no namespace processes/resources remain, the owner can review and delete these private directories themselves. UFW, VPN clients, Docker/LXC, their rules and services are never uninstalled. Full uninstall acceptance is NOT RUN.
 
 Troubleshooting is read-only first. A global or physical-interface strict `rp_filter`, VPN kill switch or offload policy can prevent direct return traffic. The daemon changes rp_filter only on its own veth and never weakens the host's global/physical settings automatically. Diagnose in the disposable VM before adopting a host-specific change. Custom XDG data/config locations and copied launchers require explicit restoration checks; default home paths are the first validated design.
 
 The 0.1.1 patch retains the 0.1.0 ready-state schema and ownership identifiers. It verifies those identifiers live before reuse; incomplete or mismatching state is refused rather than migrated by guessing. Package and GUI versions derive from src/vpn_app_isolation/VERSION. No existing release assets are overwritten.
+
+0.1.2 introduces durable schema-2 ownership for new runtimes and preserves exact legacy ready-state reuse. Downgrade to 0.1.1 cannot safely adopt a schema-2 runtime: use snapshot rollback, or close applications and remove the modern owned runtime using 0.1.2 before downgrading. Never restore an old network.json over live resources. The rollback wrapper now validates protected root paths and tracks the package actually restored.
+
+For complete owned conffile removal use `sudo ./uninstall.sh --purge` after normal application closure and launcher restoration. Default remove retains conffiles; TryExec suppresses an absent GUI and dispatcher exits when the daemon is absent. Recovery backups/per-user settings intentionally remain. Exact commands: [ACCEPTANCE_UBUNTU.md](ACCEPTANCE_UBUNTU.md); legacy backup/handover: [MIGRATION_MAX.md](MIGRATION_MAX.md).
