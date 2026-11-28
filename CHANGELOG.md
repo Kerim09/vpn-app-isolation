@@ -1,11 +1,11 @@
 # Changelog
 
-## 0.1.2 — prerelease candidate (2026-11-28)
+## 0.1.2 — 2026-11-28 (experimental prerelease)
 - Fix missing GUI system dependencies on clean Ubuntu; canonical library manifest and package metadata verification.
 - Harden invalid DEB/extra-option checks, root rollback path ownership, strict launcher input, kernel-only stop fallback and explicit purge.
 - Add native-system MAX preparation for shadowed desktop entries, tracked enrollment rollback and legacy-preserving conflict checks.
 - Journaled, ownership-checked partial creation rollback/retry; idempotent removal, operation locking, durable state and damaged-runtime quarantine.
-- PASS at c77d877: 54 tests /152 actual kernel cases with46 SIGKILL /34 installed-system cases; actual native Wayland and XWayland tray probes also pass. Final extensions pending.
+- PASS at75148c9:57 tests /154 actual kernel cases with46 SIGKILL /46 installed-system cases;5 native Wayland +5 XWayland tray probes also pass. Mandatory actual MAX/physical matrix remains incomplete.
 - Safe local diagnostic reports, staged user-only MAX handover with rollback, protected read-only legacy file backup, launcher backup integrity/mode checks.
 - Rebind Polkit proxy after authority restart; serialize reconciliation with creation/removal and quarantine on scalar/corrupt state.
 

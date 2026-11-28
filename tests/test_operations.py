@@ -32,6 +32,7 @@ class DiagnosticTests(unittest.TestCase):
         safe=json.dumps(diag.sanitized(result))
         self.assertNotIn('PRIVATE',safe);self.assertNotIn('secret',safe)
         for c in calls:
+            if c[0].endswith('busctl'):self.assertIn('--auto-start=no',c)
             self.assertFalse(set(c)&{'restart','start','stop','enable','disable','add','delete','flush','exec','reset'})
         self.assertEqual(result['packet_acceptance'],'NOT RUN')
 

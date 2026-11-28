@@ -12,14 +12,14 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 | 5 P1 | GUI/tray/singleton/themes/RU-EN/settings; depends 4 | Real source/bundled offscreen four-page GUI PASS; native Plasma/login NOT RUN |
 | 6 P0 | runtime/process/route/guard diagnostics/export; depends 3–5 | Real synthetic kernel inspector + export unit PASS; packet-capture monitoring/real transitions BLOCKED |
 | 7 P1 | install/update/remove/rollback/run/DEB/SHA; depends 6 | Build/protected payload/integrity/dry-run PASS; live lifecycle/rollback NOT RUN |
-| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | IN PROGRESS: 0.1.1 ownership/probe/DNS/first-FIB fixes PASS; 41 tests and 62 hosted kernel cases PASS including resolver/IPv6/streams/capture/fresh Engine/pinned diagnostics; final packaging/publication PASS. Prior 0.1.0 19 kernel cases are historical; actual-system matrix BLOCKED/NOT RUN |
+| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | 0.1.2:57 unit/package,154 kernel,46 installed and10 native-source GUI PASS; target MAX/physical/VPN matrix BLOCKED.  IN PROGRESS: 0.1.1 ownership/probe/DNS/first-FIB fixes PASS; 41 tests and 62 hosted kernel cases PASS including resolver/IPv6/streams/capture/fresh Engine/pinned diagnostics; final packaging/publication PASS. Prior 0.1.0 19 kernel cases are historical; actual-system matrix BLOCKED/NOT RUN |
 | 9 P1 | public main/Actions/release; depends 8 readiness disclosure | PASS for experimental scope: public main, both CI jobs, published v0.1.0 / v0.1.1 prereleases and verified assets |
 
 ## Remaining work before stable
 
 - P0: complete docs/TESTING.md on both Ubuntu versions, actual Wi-Fi/Ethernet, relevant VPNs, MAX and packet capture including established flows and transition windows.
 - P0: actual session Polkit denial/other UID, portals/broker masks/NSS, native Chromium sandbox and cgroup lifecycle checks.
-- PASS for modern schema-2 recovery/removal: 152 real kernel cases including 46 actual SIGKILL boundaries at 739f13a; live target matrix still required. Legacy unidentifiable partial state remains review-only.
+- PASS for modern schema-2 recovery/removal: 154 real kernel cases including 46 actual SIGKILL boundaries at 75148c9; live target matrix still required. Legacy unidentifiable partial state remains review-only.
 - P1: real Plasma service-autostart and pidfd restart validation; detached descendants, pinned launcher migration/desktop update detection and customized XDG restoration.
 - P1: full install/update/rollback/remove acceptance and reviewed cleanup of retained user preferences/recovery state.
 - P2: verified Flatpak/Snap/AppImage, per-app namespaces, multiple users, stronger IPC/AppArmor enforcement.
@@ -43,5 +43,7 @@ Next: execute mandatory VM matrix on actual Plasma/MAX/physical uplinks. Stable 
 - PASS: automatic modern partial rollback/retry, idempotent teardown, corrupt guard/journal quarantine, foreign alias/namespace/policy refusal; 46 actual SIGKILL checkpoints.
 - PASS: actual virtual Ethernet/Wi-Fi metric/preference/gateway/loss/recovery, new unknown VPN DROP counter, proxy TCP deny, broker masks and real D-Bus activation negatives. Hardware membership/NM type classification is explicitly injected.
 - PASS: local diagnostic read-only run, migration plan inventory, legacy backup read-only inventory, unit backup/apply/rollback against temporary fixtures.
-- IN PROGRESS: booted installed-service/package lifecycle, purge and failure-path review; final 0.1.2 artifacts/CI/prerelease.
+- PASS:57 post-build tests,154 actual kernel and46 installed-system cases (run46157258492), fresh schema2, real TUN, prepared native registration rollback and purge/foreign-resource preservation.
+- PASS:5 actual native Wayland +5 XWayland GUI/tray checks; independent X11 login/autostart/reboot still NOT RUN.
+- IN PROGRESS: final exact-source packaging/publication of0.1.2 prerelease.
 - BLOCKED/NOT RUN: actual MAX, physical radio/cable, real VPN clients, native Plasma Wayland/X11/tray/login, reboot/resume and existing desktop/UFW/Docker coexistence.

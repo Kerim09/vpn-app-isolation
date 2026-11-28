@@ -2,7 +2,7 @@
 
 A Qt 6 application manager for Ubuntu. Enrolled applications launch inside a network namespace with direct-only access through positively verified Ethernet/Wi-Fi interfaces. Other applications retain their existing routing, including VPN use.
 
-**0.1.2 is an experimental prerelease candidate pending available checks. Mandatory system acceptance is NOT RUN/BLOCKED. Do not replace existing MAX isolation on a working computer before disposable-VM validation.** [Evidence](TEST_REPORT.md) · [Security boundaries](SECURITY.md) · [Русский](README.md).
+**0.1.2 is an experimental prerelease. Mandatory system acceptance is NOT RUN/BLOCKED. Do not replace existing MAX isolation on a working computer before disposable-VM validation.** [Evidence](TEST_REPORT.md) · [Security boundaries](SECURITY.md) · [Русский](README.md).
 
 The source implements a namespace/veth engine, dedicated policy table with terminal unreachable fallback protection, scoped UFW route grants, a persistent nft drop guard/NAT, blocked isolated IPv6, explicit DNS/NSS configuration, sender-bound system D-Bus/Polkit service, unprivileged GUI/tray, XDG Autostart, app discovery and reversible desktop overrides. Unit tests and offscreen GUI checks run without root. Actual kernel isolation and MAX operation have not been certified.
 
@@ -10,7 +10,7 @@ The source implements a namespace/veth engine, dedicated policy table with termi
 
 0.1.2 adds ownership-checked automatic rollback/retry of interrupted creation and idempotent teardown. Modern journals, namespaces, staged/tagged veths and guard tables are tied together; foreign replacements refuse adoption. Damaged journals/guards quarantine owned veths. Unidentifiable legacy partial state still requires review.
 
-152 actual kernel/UFW cases passed, including 46 SIGKILL boundaries, conditional uplink changes, newly created VPN egress, DNS, HTTP/SOCKS and actual D-Bus activation. Hardware/NM classification for virtual uplinks is a fixture. A custom filesystem Unix network relay remains a documented bypass for intentionally malicious same-UID apps. This is not real MAX or physical-device acceptance.
+154 actual kernel/UFW cases passed, including 46 SIGKILL boundaries, conditional uplink changes, newly created VPN egress, DNS, HTTP/SOCKS and actual D-Bus activation. Hardware/NM classification for virtual uplinks is a fixture. A custom filesystem Unix network relay remains a documented bypass for intentionally malicious same-UID apps. This is not real MAX or physical-device acceptance.
 
 The GUI offers Overview, Applications, Settings and Diagnostics. Installed MAX desktop entries are discovered and offered for enrollment. Native/DEB is the first backend. Flatpak/Snap/AppImage are explicitly unsupported. Restart of the observed process tree uses user-owned pidfds; per-app namespaces, multiple enrolled users and mandatory control of manually launched binaries are not implemented.
 
@@ -48,3 +48,5 @@ Source GUI: `PYTHONPATH=src .venv/bin/python -m vpn_app_isolation.gui.main`. The
 [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Roadmap](ROADMAP.md) · [Current status](PROJECT_STATUS.md). Source license: MIT. Physical egress does not rule out router-side VPN. Network namespaces do not contain arbitrary malicious same-user software with IPC access; manual binary launches bypass the manager.
 
 Read-only diagnostics: `python3 scripts/diagnose.py` saves a private 0600 report without network probes or service restarts. Only `--sanitized` output is suitable for publication. See [installation, acceptance and complete rollback commands](docs/ACCEPTANCE_UBUNTU.md) and [staged MAX handover/backup](docs/MIGRATION_MAX.md). Migration tooling never stops or edits legacy networking.
+
+57 unit/package tests,46 actual installed-system cases and5 native GUI cases each on KDE Wayland and XWayland passed. [Exact CI evidence](docs/ci-evidence-0.1.2.json), [GUI evidence](docs/gui-evidence-0.1.2.json). Explicit migration prepare uses Polkit to enroll the native entry hidden by an old user override; the old launcher stays intact until a verified ACTIVE process permits handover.

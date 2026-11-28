@@ -17,11 +17,12 @@ Continued clean main 2870e2e, matched origin; restored AGENTS/spec/status/roadma
 
 ## Verified evidence
 
-Last fully CI-verified production baseline: **c77d877a0d81bc215d4556658f0c42465f6dae0b**, [run 46155139077](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46155139077), all three jobs PASS: **54 post-build tests, 152 actual private-kernel cases (46 SIGKILL boundaries), 34 actual installed-system cases**. Exact sanitized evidence: docs/ci-evidence-0.1.2.json. Installed cases include install0.1.1/upgrade/reinstall/rollback/purge, live Polkit denial/fixture authorization/other-UID refusal, child drop, real ExecStopPost with restart disabled, broken helper, actual UFW/NM/daemon restart, GUI singleton, reports/backups and foreign-rule preservation. Positive authorization uses explicit private VM-only rule, not a certified native admin-agent session.
+Last fully CI-verified production baseline: **75148c987807096161f497cf2f93008bddff3914**, [run 46157258492](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46157258492), all three jobs PASS: **57 post-build tests, 154 actual private-kernel cases (46 SIGKILL boundaries), 46 actual installed-system cases**. Exact sanitized evidence: docs/ci-evidence-0.1.2.json. Installed cases include install0.1.1/upgrade/reinstall/rollback/purge, live Polkit denial/fixture authorization/other-UID refusal, child drop, real ExecStopPost with restart disabled, broken helper, actual UFW/NM/daemon restart, GUI singleton, reports/backups and foreign-rule preservation. Positive authorization uses explicit private VM-only rule, not a certified native admin-agent session.
 
 Native source GUI: **5 Wayland +5 xcb-on-XWayland PASS**, actual KDE watcher registration, icon, close-to-tray, four pages. docs/gui-evidence-0.1.2.json includes GUI source hash; no screenshots/host private data. Test harness PID mapping corrected to use credentials as seen by one bus. This is not fresh login/autostart, independent X11 login or visual certification.
 
-Local 54-test exact-artifact build passed at c77d877. New targeted installer-control corruption, surplus-option and native shadowed-entry preparation/rollback tests PASS. Final local full rebuild PASS:57 tests, no skips; source checks47 Python files plus shell/XML/desktop/credential checks PASS. Additional real TUN positive/drop, fresh installed schema-2/DNS/NSS/preflight/recovery/purge and actual staged fixture preparation checks are added but NOT RUN until final CI. Do not count their expected case count as PASS.
+Local final build PASS: **57 tests without skips**; **47 Python/source checks** plus shell/XML/desktop/credential checks PASS. Actual real TUN outside-frame positive/isolated DROP control, fresh installed schema-2/DNS/NSS/preflight/recovery/purge and native shadowed-entry preparation/blocked apply/idempotent rollback all PASS in the final CI baseline. Preparation/rollback preserve the legacy launcher; an offline environment cannot enable the managed override. Diagnostics now query NM/resolved/manager with --auto-start=no and read resolver files; final source/CI recheck includes that read-only refinement.
+
 
 ## Failures retained / remaining limits
 
@@ -33,7 +34,7 @@ BLOCKED/NOT RUN: actual MAX traffic/children/menu/update, physical Wi-Fi/Etherne
 
 ## Git/GitHub and next step
 
-Public Kerim09/vpn-app-isolation, main, normal reviewed commits/pushes. No secrets/raw owner diagnostics/settings/pcaps/backup files tracked. Next: run final extended CI, fix any actual failures, reconcile evidence/docs, build final assets and publish **v0.1.2 prerelease**; then remaining real MAX/hardware acceptance. Version remains experimental.
+Public Kerim09/vpn-app-isolation, main, normal reviewed commits/pushes. No secrets/raw owner diagnostics/settings/pcaps/backup files tracked. Next: finish exact final packaging/source CI and publish **v0.1.2 prerelease**; then remaining real MAX/hardware acceptance. Version remains experimental.
 
 ```bash
 python3 scripts/check.py

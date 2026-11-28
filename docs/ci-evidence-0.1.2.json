@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "version": "0.1.2",
-  "commit": "c77d877a0d81bc215d4556658f0c42465f6dae0b",
-  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46155139077",
+  "commit": "75148c987807096161f497cf2f93008bddff3914",
+  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46157258492",
   "jobs": [
     {
-      "name": "test-build",
+      "name": "synthetic-kernel-lab",
       "conclusion": "success"
     },
     {
-      "name": "synthetic-kernel-lab",
+      "name": "test-build",
       "conclusion": "success"
     },
     {
@@ -17,7 +17,7 @@
       "conclusion": "success"
     }
   ],
-  "post_build_tests": 54,
+  "post_build_tests": 57,
   "kernel_cases": [
     {
       "name": "empty allow set blocks TCP",
@@ -508,6 +508,14 @@
       "status": "PASS"
     },
     {
+      "name": "Engine: real newly created TUN carries outside positive control",
+      "status": "PASS"
+    },
+    {
+      "name": "Engine: real unknown TUN receives no isolated frame with actual guard drop",
+      "status": "PASS"
+    },
+    {
       "name": "Engine: Ethernet loss switches real data path to conditional Wi-Fi",
       "status": "PASS"
     },
@@ -763,6 +771,54 @@
     },
     {
       "name": "uninstall retains private backups",
+      "status": "PASS"
+    },
+    {
+      "name": "current package installs after full purge",
+      "status": "PASS"
+    },
+    {
+      "name": "actual installed fresh runtime uses schema 2",
+      "status": "PASS"
+    },
+    {
+      "name": "actual current child enters fresh schema-2 namespace",
+      "status": "PASS"
+    },
+    {
+      "name": "current child owns no network capabilities",
+      "status": "PASS"
+    },
+    {
+      "name": "installed teardown preflight refuses live process",
+      "status": "PASS"
+    },
+    {
+      "name": "production resolver bind readable after actual UID drop",
+      "status": "PASS"
+    },
+    {
+      "name": "production nss bind readable after actual UID drop",
+      "status": "PASS"
+    },
+    {
+      "name": "actual native preparation preserves shadowing legacy launcher",
+      "status": "PASS"
+    },
+    {
+      "name": "actual offline migration refuses launcher handover",
+      "status": "PASS"
+    },
+    {
+      "name": "actual prepared registration rollback is idempotent",
+      "status": "PASS"
+    },
+    {
+      "name": "installed daemon recovers owned interrupted journal",
+      "status": "PASS"
+    },
+    {
+      "name": "actual modern-runtime purge preserves foreign firewall",
       "status": "PASS"
     }
   ],

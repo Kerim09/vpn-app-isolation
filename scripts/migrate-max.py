@@ -37,7 +37,7 @@ def inventory():
                 result=subprocess.run(['/usr/bin/systemctl',scope,'is-active',p.name],capture_output=True,text=True,timeout=5)
                 units.append({'unit':p.name,'scope':scope,'active':result.stdout.strip()=='active','sha256':sha(p) if p.is_file() else None})
     native=[a.json() for a in discover([Path('/usr/share/applications'),Path('/usr/local/share/applications')]) if ('max' in a.name.lower() or 'max' in a.desktop_id.lower()) and a.supported]
-    return {'schema':1,'uid':os.getuid(),'applications':[a.json() for a in apps],'system_candidates':native,'legacy_units':units,'network_mutations':False,'limits':['Unknown/custom legacy mechanisms need manual review','No legacy service or network configuration is changed','Manual stopping of legacy mechanisms is outside this transaction']}
+    return {'schema':1,'uid':os.getuid(),'applications':[a.json() for a in apps],'system_candidates':native,'legacy_units':units,'legacy_network_mutations':False,'limits':['Unknown/custom legacy mechanisms need manual review','No legacy service or network configuration is changed','Manual stopping of legacy mechanisms is outside this transaction']}
 
 
 def transaction(directory:Path,mode:str):

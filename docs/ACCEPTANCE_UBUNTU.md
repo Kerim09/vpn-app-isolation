@@ -95,3 +95,15 @@ sudo ./uninstall.sh --purge
 ```
 
 Expected: project service/owned namespace/veth/rules/table/guard/package removed; original user launchers restored; UFW/VPN/Docker/LXC and foreign rules preserved. With --purge, owned global autostart/dispatcher/config conffiles are removed too; private recovery backups and per-user settings intentionally remain. Without --purge, standard dpkg remove retains conffiles; TryExec skips a missing GUI and the dispatcher exits if the daemon is absent. Teardown refuses running processes, changed namespace identity, foreign aliases/rules or unknown files. On refusal keep the backup and diagnose; never bypass with broad flush/reset. For complete reversal of all external/manual test changes use the prepared VM snapshot. Existing legacy MAX isolation was not changed by this installation or migration tooling.
+
+After successful purge, a fresh-install rollback may also quarantine this manager’s retained private state without deleting backups (do not do this for a code-only update rollback):
+
+```bash
+# Only after owned runtime removal and launcher restoration succeeded:
+vai_state_archive="/var/lib/vpn-app-isolation.rollback-$(date -u +%Y%m%dT%H%M%S)-$$"
+if sudo test -d /var/lib/vpn-app-isolation; then
+    sudo mv -T --no-clobber -- /var/lib/vpn-app-isolation "$vai_state_archive"
+fi
+```
+
+The root-owned0700 archive preserves settings, enrollment and backups while leaving a future installation unconfigured. This touches only this manager’s private directory, not legacy MAX/UFW/NM/Docker/LXC data. Restore it to its original path only after reviewing ownership, conflicts and the desired installed version; never copy stale network.json onto live resources. Per-user QSettings/test reports are inert and can remain for review.

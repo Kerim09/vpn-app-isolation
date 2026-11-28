@@ -22,8 +22,8 @@ COMMANDS={
  'routes4':['/usr/sbin/ip','-j','-4','route','show','table','all'],
  'routes6':['/usr/sbin/ip','-j','-6','route','show','table','all'],
  'namespaces':['/usr/sbin/ip','netns','list'],
- 'nm':['/usr/bin/nmcli','-t','-f','DEVICE,TYPE,STATE','device'],
- 'resolved':['/usr/bin/resolvectl','status'],
+ 'nm':['/usr/bin/busctl','--system','--auto-start=no','get-property','org.freedesktop.NetworkManager','/org/freedesktop/NetworkManager','org.freedesktop.NetworkManager','State'],
+ 'resolved':['/usr/bin/busctl','--system','--auto-start=no','get-property','org.freedesktop.resolve1','/org/freedesktop/resolve1','org.freedesktop.resolve1.Manager','DNS'],
  'connections':['/usr/bin/ss','-tupn'],
  'forwarding':['/usr/sbin/sysctl','net.ipv4.ip_forward'],
  'polkit':['/usr/bin/systemctl','is-active','polkit.service'],
@@ -56,6 +56,10 @@ def collect(execute=subprocess.run):
         report['namespace_inode']=Path('/run/netns/vai-direct').stat().st_ino
         report['boot_matches']=record.get('boot')==Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     except (OSError,ValueError): report['ownership_observation']='BLOCKED'
+    report['resolver_files']={}
+    for name,path in {'system':'/etc/resolv.conf','isolated':'/etc/netns/vai-direct/resolv.conf','isolated_nss':'/etc/netns/vai-direct/nsswitch.conf'}.items():
+        try:report['resolver_files'][name]=Path(path).read_text()[:65536]
+        except OSError:report['resolver_files'][name]='BLOCKED'
     report['proxy_variable_names']=sorted(k for k in os.environ if 'proxy' in k.lower())
     report['limits']=['No external packets or active DNS queries generated','No root escalation attempted','No protection claim from successful read-only commands','No native Plasma or actual MAX acceptance inferred']
     return report

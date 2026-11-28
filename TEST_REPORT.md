@@ -4,20 +4,22 @@ Use PASS / FAIL / BLOCKED / NOT RUN. Query completion, mocked unit effects, actu
 
 ## Verified baseline
 
-[Run 46155139077](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46155139077), **c77d877a0d81bc215d4556658f0c42465f6dae0b**, all three jobs **PASS**. [Sanitized exact cases](docs/ci-evidence-0.1.2.json):
+[Run 46157258492](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46157258492), **75148c987807096161f497cf2f93008bddff3914**, all three jobs **PASS**. [Sanitized exact cases](docs/ci-evidence-0.1.2.json):
 
-- **54 post-build unit/package tests PASS**, DEB/.run integrity/source/metadata, shell/XML/desktop checks and offscreen GUI. Local current-version build also passed 54 tests without skips. Privileged operations in ordinary tests are mocked; no local root mutations.
-- **152 actual private-kernel/UFW cases PASS**, including **46 actual SIGKILL** boundaries in ensure/reconcile/remove workers. Parent invokes the fixed stop hook and checks real closure/recovery/direct packets/idempotent removal. Separate installed-service tests kill the actual daemon.
+- **57 post-build unit/package tests PASS**, DEB/.run integrity/source/metadata, shell/XML/desktop checks and offscreen GUI. Local current-version build also passed 57 tests without skips. Privileged operations in ordinary tests are mocked; no local root mutations.
+- **154 actual private-kernel/UFW cases PASS**, including **46 actual SIGKILL** boundaries in ensure/reconcile/remove workers. Parent invokes the fixed stop hook and checks real closure/recovery/direct packets/idempotent removal. Separate installed-service tests kill the actual daemon.
 - Actual kernel cases cover IPv4/IPv6/DNS/NSS/TCP/UDP, established flows, UFW lifecycle, no-main fallback, actual veth/namespace/rule ownership failures, corrupted guard/journal quarantine, synthetic Ethernet/Wi-Fi transitions, newly created unknown virtual egress with DROP counter, HTTP/SOCKS TCP denial, known Unix brokers and real D-Bus activation. Hardware/NM classification alone is a fixture; packet/kernel/UFW operations are real.
-- **34 actual booted-systemd-container cases PASS**: previous install/current upgrade/reinstall/rollback/purge; production inactive Polkit denial, explicit VM-only authorized branch and other-UID refusal; dropped UID/capabilities; kernel stop fallback with broken Python helper; ExecStopPost after SIGKILL with Restart disabled and a nonempty set; real UFW/NM/daemon restarts, inactive UFW; GUI singleton/root refusal, XDG entry, private diagnostics/root backup and foreign rules preserved. No native active-session admin-agent proof is inferred from fixture authorization.
+- **46 actual booted-systemd-container cases PASS**: previous install/current upgrade/reinstall/rollback/purge; production inactive Polkit denial, explicit VM-only authorized branch and other-UID refusal; dropped UID/capabilities; kernel stop fallback with broken Python helper; ExecStopPost after SIGKILL with Restart disabled and a nonempty set; real UFW/NM/daemon restarts, inactive UFW; GUI singleton/root refusal, XDG entry, private diagnostics/root backup and foreign rules preserved. No native active-session admin-agent proof is inferred from fixture authorization.
 
 ## Actual native source GUI
 
 **5 Wayland +5 xcb-on-XWayland PASS** in the existing Ubuntu26/Plasma session as normal user with private settings/runtime. Actual KDE StatusNotifierWatcher shows the probe's icon ownership, non-null icon, close-to-tray and four pages. [Exact sanitized report and GUI source hash](docs/gui-evidence-0.1.2.json). This is not a fresh login, separate X11 session, screenshot/human visual review or actual MAX acceptance. No root networking or existing MAX changed.
 
-## Final extensions awaiting hosted execution
+## Final extensions verified
 
-**NOT RUN:** actual newly born kernel TUN with positive frame control and counted denial; fresh installed schema-2 pipeline, production DNS/NSS binds after UID drop, preflight refusal, daemon journal recovery and modern purge; staged native entry preparation/blocked apply/idempotent registration rollback against a private fixture. Current baseline remains above. New targeted unit tests for corrupt DEB control, surplus options and shadowed native preparation PASS; final local artifact rebuild PASS with57 tests and no skips, plus47 Python/source checks.
+**PASS:** actual newly born kernel TUN with outside positive frame control, isolated forced route, increasing DROP counter and zero isolated frame; installed fresh schema-2 runtime after purge, production DNS/NSS binds read by dropped-UID dd processes, refusal of teardown while a child remains, installed daemon recovery from an owned interrupted journal and modern purge. The installed recovery test explicitly injects pre-ready metadata into real owned resources; the separate46 worker cases use actual SIGKILL. **PASS:** real authorized preparation of a native system entry hidden by an old user override, blocked offline handover, idempotent registration rollback, preservation of the old launcher and foreign firewall. These are private fixtures, not actual MAX.
+
+Local final exact-artifact build passed57 tests/no skips;47 Python/source checks pass. Extra options and malformed DEB controls are refused. Native GUI evidence remains5+5 actual cases. New diagnostic service properties use explicit --auto-start=no, never starting inactive services; raw resolver/NSS content is omitted from sanitized export.
 
 ## Failures found and corrected
 
