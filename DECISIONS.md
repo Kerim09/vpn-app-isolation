@@ -17,3 +17,9 @@ Use idempotent `ufw route allow in on vai-host out on <physical> from <owned sub
 
 ## ADR-006 — launch and management authorization differ
 Manage/register/remove/configure require active-session administrator authorization. Launch/diagnostics have a separate Polkit action permitted to the active enrolled desktop user only, so ordinary menu launches do not fail when the administrative authorization cache expires. The daemon additionally binds all mutations and launches to the bus sender's UID.
+
+## ADR-007 — pinned Qt bundle for Ubuntu 24.04
+Ubuntu 24.04 repositories do not supply the required PySide6 modules. Binary artifacts vendor unmodified PySide6-Essentials/shiboken6 6.10.2 abi3 x86_64 wheels, verified against exact lock hashes. Only the unprivileged GUI wrapper imports vendor Qt. Root daemon remains on distro Python/dbus/gi. Upstream source-tag license texts and corresponding-source locations accompany the bundle; MIT applies to our source, not upstream Qt. No root pip or downloaded install scripts.
+
+## ADR-008 — NSS and known Unix networking brokers
+A network namespace alone does not stop glibc nss-resolve/nscd or filesystem D-Bus relays. Mount per-netns `hosts: files dns`, explicit resolvers, and mask known broker sockets in a private child mount namespace before credential drop. Leave compositor access for GUI operation and state the remaining same-UID IPC boundary. Any masking failure refuses launch.

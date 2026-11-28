@@ -13,6 +13,7 @@ add set inet {NFT_TABLE} physical {{ type iface_index; }}
 add chain inet {NFT_TABLE} input {{ type filter hook input priority -50; policy accept; }}
 add rule inet {NFT_TABLE} input iifname "{VETH}" counter drop
 add chain inet {NFT_TABLE} forward {{ type filter hook forward priority -50; policy accept; }}
+add rule inet {NFT_TABLE} forward ip daddr {APP} oifname != "{VETH}" counter drop
 add rule inet {NFT_TABLE} forward iifname "{VETH}" meta nfproto ipv6 counter drop
 add rule inet {NFT_TABLE} forward oifname "{VETH}" meta nfproto ipv6 counter drop
 add rule inet {NFT_TABLE} forward iifname "{VETH}" ip saddr != {APP} counter drop

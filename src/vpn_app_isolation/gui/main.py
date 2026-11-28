@@ -1,0 +1,482 @@
+"""Qt 6 desktop manager. Network and bus work never blocks KDE startup."""
+from __future__ import annotations
+
+import argparse
+from dataclasses import asdict
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+from typing import Any, Callable
+
+from PySide6.QtCore import QObject, QRunnable, QSettings, QThreadPool, QTimer, Qt, Signal, QLockFile
+from PySide6.QtGui import QAction, QCloseEvent, QColor, QIcon, QPalette
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+    QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
+    QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QStackedWidget,
+    QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget, QMenu)
+
+from ..common import CONFIG, IsolationError, load_config
+from ..daemon.diagnostics import anonymize
+from ..launchers.client import Client
+from ..launchers.desktop import Application, Overrides, discover
+
+
+class Signals(QObject):
+    done = Signal(object)
+    error = Signal(str)
+
+
+class Task(QRunnable):
+    def __init__(self, function: Callable[[], Any]):
+        super().__init__()
+        self.function = function
+        self.signals = Signals()
+
+    def run(self) -> None:
+        try:
+            self.signals.done.emit(self.function())
+        except Exception as exc:
+            self.signals.error.emit(str(exc))
+
+
+class Window(QMainWindow):
+    def __init__(self, settings: QSettings):
+        super().__init__()
+        self.settings = settings
+        self.ru = settings.value('language', 'ru') == 'ru'
+        self.client = Client()
+        self.status: dict[str, Any] = {}
+        self.available: list[Application] = []
+        self.polling = False
+        self.previous_state = ''
+        self.last_violations: set[str] = set()
+        self.setWindowTitle('VPN App Isolation · 0.1.0 experimental')
+        self.resize(1130, 740)
+        self.setWindowIcon(QIcon.fromTheme('network-vpn', QIcon('/usr/share/icons/hicolor/scalable/apps/io.github.Kerim09.VpnAppIsolation.svg')))
+        frame = QWidget()
+        layout = QHBoxLayout(frame)
+        self.navigation = QListWidget()
+        self.navigation.setFixedWidth(190)
+        self.navigation.addItems([self.t('Обзор', 'Overview'), self.t('Приложения', 'Applications'),
+                                  self.t('Настройки', 'Settings'), self.t('Диагностика', 'Diagnostics')])
+        self.pages = QStackedWidget()
+        layout.addWidget(self.navigation)
+        layout.addWidget(self.pages, 1)
+        self.setCentralWidget(frame)
+        self.navigation.currentRowChanged.connect(self.pages.setCurrentIndex)
+        self._overview()
+        self._apps()
+        self._settings()
+        self._diagnostics()
+        self.navigation.setCurrentRow(0)
+        self.tray = QSystemTrayIcon(self.windowIcon(), self)
+        menu = QMenu()
+        self._action(menu, self.t('Открыть главное окно', 'Open window'), self.open_window)
+        self._action(menu, self.t('Изолированные приложения', 'Isolated applications'), lambda: self.open_page(1))
+        self.launch_menu = menu.addMenu(self.t('Запустить приложение', 'Launch application'))
+        self._action(menu, self.t('Добавить приложение', 'Add application'), self.add_dialog)
+        self._action(menu, self.t('Проверить изоляцию', 'Check isolation'), self.diagnose)
+        self._action(menu, self.t('Настройки', 'Settings'), lambda: self.open_page(2))
+        self._action(menu, self.t('О программе', 'About'), self.about)
+        menu.addSeparator()
+        self._action(menu, self.t('Выход', 'Quit'), QApplication.quit)
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(lambda reason: self.open_window() if reason == QSystemTrayIcon.ActivationReason.Trigger else None)
+        self.tray.show()
+        self.timer = QTimer(self)
+        self.timer.setInterval(4000)
+        self.timer.timeout.connect(self.refresh)
+        self.timer.start()
+        QTimer.singleShot(0, self.refresh)
+        self.work(discover, self.loaded_apps)
+        self.apply_theme()
+
+    def t(self, ru: str, en: str) -> str:
+        return ru if self.ru else en
+
+    def _action(self, menu: QMenu, text: str, function: Callable[..., Any]) -> None:
+        action = QAction(text, self)
+        action.triggered.connect(function)
+        menu.addAction(action)
+
+    def work(self, function: Callable[[], Any], callback: Callable[[Any], Any], *, quiet: bool = False) -> None:
+        task = Task(function)
+        task.signals.done.connect(callback)
+        task.signals.error.connect(lambda message: None if quiet else self.error(message))
+        QThreadPool.globalInstance().start(task)
+
+    def page(self, title: str) -> tuple[QWidget, QVBoxLayout]:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        label = QLabel(title)
+        label.setStyleSheet('font-size: 25px; font-weight: 600; margin: 10px 0 18px 0;')
+        layout.addWidget(label)
+        self.pages.addWidget(page)
+        return page, layout
+
+    def button(self, text: str, action: Callable[..., Any], layout: Any) -> QPushButton:
+        button = QPushButton(text)
+        button.clicked.connect(action)
+        button.setMinimumHeight(34)
+        layout.addWidget(button)
+        return button
+
+    def _overview(self) -> None:
+        _, layout = self.page(self.t('Прямое подключение приложений', 'Direct application networking'))
+        warning = QLabel(self.t('Предварительная версия. Системные испытания ещё не выполнены.',
+                                'Experimental prerelease. System acceptance tests have not passed.'))
+        warning.setWordWrap(True)
+        warning.setStyleSheet('padding: 12px; border: 1px solid #c28a30; border-radius: 8px;')
+        layout.addWidget(warning)
+        form = QFormLayout()
+        self.cards: dict[str, QLabel] = {}
+        for key, ru, en in [('state','Защита','Protection'),('service','Служба','Service'),('ufw','UFW','UFW'),
+            ('guard','Guard','Guard'),('uplink','Физический интерфейс','Physical interface'),('gateway','Шлюз','Gateway'),
+            ('vpn','VPN / неизвестные интерфейсы','VPN / unknown interfaces'),('count','Приложений','Applications'),
+            ('test','Последняя системная проверка','Last system test')]:
+            value = QLabel('—')
+            value.setTextFormat(Qt.TextFormat.PlainText)
+            value.setWordWrap(True)
+            self.cards[key] = value
+            form.addRow(self.t(ru,en), value)
+        layout.addLayout(form)
+        self.max_offer = QPushButton(self.t('MAX найден — добавить в менеджер', 'MAX found — add to manager'))
+        self.max_offer.clicked.connect(self.add_dialog)
+        self.max_offer.hide()
+        layout.addWidget(self.max_offer)
+        self.button(self.t('Обновить состояние', 'Refresh state'), self.refresh, layout)
+        layout.addStretch()
+
+    def _apps(self) -> None:
+        _, layout = self.page(self.t('Приложения', 'Applications'))
+        row = QHBoxLayout()
+        self.button(self.t('Добавить', 'Add'), self.add_dialog, row)
+        self.button(self.t('Файл…', 'Executable…'), self.manual_add, row)
+        self.button(self.t('Запустить', 'Launch'), self.launch_selected, row)
+        self.button(self.t('Отключить / удалить', 'Disable / remove'), self.remove_selected, row)
+        self.button(self.t('Проверить / соединения', 'Check / connections'), self.diagnose, row)
+        layout.addLayout(row)
+        self.table = QTableWidget(0, 6)
+        self.table.setHorizontalHeaderLabels([self.t('Приложение','Application'), self.t('Установка','Package'),
+            self.t('Исполняемый файл','Executable'), self.t('Процессы','Processes'), self.t('Защита','Protection'),
+            self.t('Маршрут / тест','Route / test')])
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        layout.addWidget(self.table)
+        note = QLabel(self.t('Перед запуском закройте прежний экземпляр. Ручной запуск бинарника обходит менеджер. '
+            'Автоматическое завершение и перезапуск процессов пока недоступны.',
+            'Close an existing instance first. Manual binary launch bypasses this manager. '
+            'Automatic process termination and restart are not available yet.'))
+        note.setWordWrap(True)
+        layout.addWidget(note)
+
+    def _settings(self) -> None:
+        _, layout = self.page(self.t('Настройки', 'Settings'))
+        form = QFormLayout()
+        self.language = QComboBox()
+        self.language.addItem('Русский', 'ru')
+        self.language.addItem('English', 'en')
+        self.language.setCurrentIndex(0 if self.ru else 1)
+        form.addRow(self.t('Язык (после перезапуска)','Language (restart GUI)'), self.language)
+        self.theme = QComboBox()
+        for ru,en,value in [('Системная KDE','KDE system','system'),('Светлая','Light','light'),('Тёмная','Dark','dark')]:
+            self.theme.addItem(self.t(ru,en), value)
+        self.theme.setCurrentIndex(max(0, self.theme.findData(self.settings.value('theme','system'))))
+        form.addRow(self.t('Тема','Theme'), self.theme)
+        self.autostart = QCheckBox(self.t('Запускать в трее при входе','Start in tray at login'))
+        target = Path.home()/'.config/autostart/io.github.Kerim09.VpnAppIsolation.desktop'
+        self.autostart.setChecked(not target.exists() or 'Hidden=true' not in target.read_text())
+        form.addRow(self.autostart)
+        self.notifications = QCheckBox(self.t('Уведомления об ошибках','Error notifications'))
+        self.notifications.setChecked(self.settings.value('notifications', True, type=bool))
+        form.addRow(self.notifications)
+        try:
+            config = load_config()
+        except (OSError, ValueError, IsolationError):
+            config = {'dns':['9.9.9.9','149.112.112.112'], 'interfaces':[], 'prefer':'metric', 'log_level':'INFO'}
+        self.dns = QLineEdit(', '.join(config['dns']))
+        form.addRow('DNS IPv4', self.dns)
+        self.interfaces = QLineEdit(', '.join(config['interfaces']))
+        self.interfaces.setPlaceholderText(self.t('Пусто — все проверенные физические','Empty — all verified physical interfaces'))
+        form.addRow(self.t('Разрешённые интерфейсы','Allowed interfaces'), self.interfaces)
+        self.preference = QComboBox()
+        for label,value in [('Metric','metric'),('Ethernet','ethernet'),('Wi-Fi','wifi')]:
+            self.preference.addItem(label,value)
+        self.preference.setCurrentIndex(max(0,self.preference.findData(config['prefer'])))
+        form.addRow(self.t('Приоритет','Preference'),self.preference)
+        self.loglevel = QComboBox()
+        self.loglevel.addItems(['ERROR','WARNING','INFO','DEBUG'])
+        self.loglevel.setCurrentText(config['log_level'])
+        form.addRow(self.t('Журналирование','Log level'), self.loglevel)
+        layout.addLayout(form)
+        self.button(self.t('Сохранить настройки GUI','Save GUI settings'), self.save_gui, layout)
+        self.button(self.t('Применить сетевую политику (Polkit)','Apply network policy (Polkit)'), self.save_network, layout)
+        self.button(self.t('Автозапуск службы: инструкция','Service autostart instructions'),
+            lambda: QMessageBox.information(self, 'systemd', 'sudo systemctl enable --now vpn-app-isolation.service\n'
+                'sudo systemctl disable vpn-app-isolation.service\n\n'+self.t('Служба устанавливается с автозапуском.', 'Service autostart is enabled during installation.')), layout)
+        layout.addStretch()
+
+    def _diagnostics(self) -> None:
+        _, layout = self.page(self.t('Диагностика', 'Diagnostics'))
+        row = QHBoxLayout()
+        self.button(self.t('Проверить','Inspect'), self.diagnose, row)
+        self.button(self.t('Журнал','Journal'), self.journal, row)
+        self.button(self.t('Экспорт без адресов','Export without addresses'), self.export, row)
+        layout.addLayout(row)
+        self.details = QTextEdit()
+        self.details.setReadOnly(True)
+        self.details.setPlaceholderText(self.t('Маршруты и соединения здесь локальные. Экспорт содержит только статусы проверок.',
+            'Routes and connections are private. Export contains check statuses only.'))
+        layout.addWidget(self.details)
+
+    def refresh(self) -> None:
+        if self.polling:
+            return
+        self.polling = True
+        self.work(self.client.status, self.received)
+
+    def received(self, status: dict[str, Any]) -> None:
+        self.polling = False
+        self.status = status
+        state = status.get('state','ERROR')
+        states = {'ACTIVE':self.t('Активна · проверка среды','Active · runtime checks'),
+                  'BLOCKED':self.t('Сеть заблокирована','Network blocked'),
+                  'ERROR':self.t('Ошибка / нет подтверждения защиты','Error / protection unverified'),
+                  'UNCONFIGURED':self.t('Приложения не настроены','No apps enrolled')}
+        checks = status.get('checks',{})
+        uplink = status.get('uplink') or {}
+        values = {'state':states.get(state,state),'service':status.get('service','—'),
+            'ufw':str(checks.get('ufw','UNKNOWN')),'guard':str(checks.get('guard','UNKNOWN')),
+            'uplink':uplink.get('name','—'),'gateway':uplink.get('gateway','—'),
+            'vpn':', '.join(status.get('vpn_or_unknown',[])) or '—','count':str(len(status.get('apps',{}))),
+            'test':status.get('last_test','NOT RUN')}
+        for key,value in values.items():
+            self.cards[key].setText(value)
+        icons = {'ACTIVE':'security-high','BLOCKED':'network-disconnect','ERROR':'dialog-error','UNCONFIGURED':'security-low'}
+        self.tray.setIcon(QIcon.fromTheme(icons.get(state,'dialog-error')))
+        self.tray.setToolTip('VPN App Isolation: '+states.get(state,state))
+        if self.previous_state == 'ACTIVE' and state != 'ACTIVE' and self.notifications.isChecked():
+            self.tray.showMessage('VPN App Isolation', states.get(state,state), QSystemTrayIcon.MessageIcon.Warning)
+        violations = set(status.get('violations',[]))
+        if violations - self.last_violations and self.notifications.isChecked():
+            self.tray.showMessage('VPN App Isolation',self.t('Обнаружен процесс вне изоляции','Process outside isolation detected'),QSystemTrayIcon.MessageIcon.Critical)
+        self.last_violations = violations
+        self.previous_state = state
+        self.table.setRowCount(0)
+        self.launch_menu.clear()
+        for identifier, app in status.get('apps',{}).items():
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+            procs = status.get('app_processes',{}).get(identifier,[])
+            protection = ('UNPROTECTED' if any(not p['protected'] for p in procs) else state) if procs else self.t('Не запущено','Not running')
+            fields = [app['name'],app['method'],app['executable'],str(len(procs)),protection,
+                      uplink.get('name','BLOCKED')+' / NOT RUN']
+            for column,text in enumerate(fields):
+                item = QTableWidgetItem(text)
+                item.setData(Qt.ItemDataRole.UserRole,identifier)
+                if column == 0:
+                    item.setIcon(QIcon(app['icon']) if app['icon'].startswith('/') else QIcon.fromTheme(app['icon']))
+                self.table.setItem(row,column,item)
+            action = self.launch_menu.addAction(app['name'])
+            action.triggered.connect(lambda checked=False, key=identifier: self.launch_id(key))
+
+    def loaded_apps(self, apps: list[Application]) -> None:
+        self.available = apps
+        self.max_offer.setVisible(any(app.name.lower() == 'max' for app in apps))
+
+    def selected(self) -> str:
+        row = self.table.currentRow()
+        if row < 0:
+            raise IsolationError(self.t('Выберите приложение','Select an application'))
+        return str(self.table.item(row,0).data(Qt.ItemDataRole.UserRole))
+
+    def add_dialog(self) -> None:
+        self.open_window()
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self.t('Установленные приложения','Installed applications'))
+        dialog.resize(740,520)
+        layout = QVBoxLayout(dialog)
+        search = QLineEdit()
+        search.setPlaceholderText(self.t('Поиск','Search'))
+        layout.addWidget(search)
+        listing = QListWidget()
+        for app in self.available:
+            item = QListWidgetItem(f"{app.name} · {app.method}" + (f" — {app.reason}" if not app.supported else ''))
+            item.setData(Qt.ItemDataRole.UserRole, app)
+            listing.addItem(item)
+        layout.addWidget(listing)
+        search.textChanged.connect(lambda text: [listing.item(i).setHidden(text.lower() not in listing.item(i).text().lower()) for i in range(listing.count())])
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        listing.setCurrentRow(0)
+        if dialog.exec() == QDialog.DialogCode.Accepted and listing.currentItem():
+            self.register(listing.currentItem().data(Qt.ItemDataRole.UserRole))
+
+    def register(self, app: Application) -> None:
+        if not app.supported:
+            self.error(app.reason)
+            return
+        def operation() -> Any:
+            self.client.call('Register', asdict(app))
+            # User XDG changes happen only after successful privileged enrollment.
+            if app.desktop:
+                Overrides().enable(app)
+            return self.client.status()
+        self.work(operation, self.received)
+
+    def manual_add(self) -> None:
+        name,_ = QFileDialog.getOpenFileName(self,self.t('Исполняемый файл','Executable'),'/usr/bin')
+        if not name:
+            return
+        app = Application(hashlib.sha256(name.encode()).hexdigest()[:24],Path(name).name,
+            str(Path(name).resolve()),[],{},'','', 'application-x-executable','manual',True,'')
+        self.register(app)
+
+    def remove_selected(self) -> None:
+        try:
+            identifier = self.selected()
+            # Restore before daemon removal: errors leave the protected launcher intact.
+            Overrides().disable(identifier)
+            self.work(lambda: self.client.call('Remove',identifier), lambda _: self.refresh())
+        except Exception as exc:
+            self.error(str(exc))
+
+    def launch_selected(self) -> None:
+        try:
+            self.launch_id(self.selected())
+        except Exception as exc:
+            self.error(str(exc))
+
+    def launch_id(self, identifier: str) -> None:
+        self.work(lambda: self.client.launch(identifier), lambda _: QTimer.singleShot(1000,self.refresh))
+
+    def diagnose(self) -> None:
+        self.open_page(3)
+        self.work(lambda: str(self.client.call('Diagnostics')),
+            lambda value: self.details.setPlainText(json.dumps(json.loads(value),indent=2,ensure_ascii=False)))
+
+    def journal(self) -> None:
+        from ..common import run
+        self.open_page(3)
+        self.work(lambda: run(['/usr/bin/journalctl','-u','vpn-app-isolation.service','-n','100','--no-pager']), self.details.setPlainText)
+
+    def export(self) -> None:
+        name,_ = QFileDialog.getSaveFileName(self,self.t('Обезличенный отчёт','Anonymized report'),'vai-diagnostics.json','JSON (*.json)')
+        if name:
+            Path(name).write_text(json.dumps(anonymize(self.status), indent=2))
+            Path(name).chmod(0o600)
+
+    def save_gui(self) -> None:
+        self.settings.setValue('language',self.language.currentData())
+        self.settings.setValue('theme',self.theme.currentData())
+        self.settings.setValue('notifications',self.notifications.isChecked())
+        directory = Path.home()/'.config/autostart'
+        directory.mkdir(parents=True,exist_ok=True)
+        (directory/'io.github.Kerim09.VpnAppIsolation.desktop').write_text(
+            '[Desktop Entry]\nType=Application\nName=VPN App Isolation\nExec=/usr/bin/vpn-app-isolation --tray\n'
+            +'Hidden='+('false' if self.autostart.isChecked() else 'true')+'\n')
+        self.apply_theme()
+
+    def save_network(self) -> None:
+        value = {'schema':1,'dns':[x.strip() for x in self.dns.text().split(',') if x.strip()],
+                 'interfaces':[x.strip() for x in self.interfaces.text().split(',') if x.strip()],
+                 'prefer':self.preference.currentData(),'log_level':self.loglevel.currentText()}
+        self.work(lambda: self.client.call('Configure',value), lambda _: self.refresh())
+
+    def apply_theme(self) -> None:
+        app = QApplication.instance()
+        theme = self.settings.value('theme','system')
+        if theme == 'system':
+            app.setPalette(app.style().standardPalette())
+        else:
+            palette = QPalette()
+            dark = theme == 'dark'
+            for role,color in [(QPalette.ColorRole.Window,'#232629' if dark else '#eff0f1'),
+                (QPalette.ColorRole.WindowText,'#eff0f1' if dark else '#232629'),
+                (QPalette.ColorRole.Base,'#1b1e20' if dark else '#ffffff'),
+                (QPalette.ColorRole.Text,'#eff0f1' if dark else '#232629'),
+                (QPalette.ColorRole.Button,'#31363b' if dark else '#eff0f1'),
+                (QPalette.ColorRole.ButtonText,'#eff0f1' if dark else '#232629'),
+                (QPalette.ColorRole.Highlight,'#3daee9')]:
+                palette.setColor(role,QColor(color))
+            app.setPalette(palette)
+
+    def error(self, message: str) -> None:
+        self.polling = False
+        QMessageBox.warning(self,'VPN App Isolation',message)
+
+    def about(self) -> None:
+        QMessageBox.about(self,'VPN App Isolation','0.1.0 · MIT · Experimental\nhttps://github.com/Kerim09/vpn-app-isolation\n'
+            +self.t('IPv4 direct-only; IPv6 блокируется. Ограничения IPC: SECURITY.md.','IPv4 direct-only; IPv6 blocked. IPC limitations: SECURITY.md.'))
+
+    def open_page(self, index: int) -> None:
+        self.navigation.setCurrentRow(index)
+        self.open_window()
+
+    def open_window(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            event.ignore()
+            self.hide()
+        else:
+            event.accept()
+            QApplication.quit()
+
+
+def main() -> None:
+    if os.getuid() == 0:
+        raise SystemExit('GUI must not run as root')
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--tray',action='store_true')
+    parser.add_argument('--smoke-test',action='store_true',help='Offscreen GUI startup test; no network changes')
+    args = parser.parse_args()
+    app = QApplication(sys.argv[:1])
+    app.setOrganizationName('Kerim09')
+    app.setApplicationName('VpnAppIsolation')
+    app.setQuitOnLastWindowClosed(False)
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    if not runtime or not Path(runtime).is_dir() or Path(runtime).stat().st_uid != os.getuid():
+        raise SystemExit('A user-owned XDG_RUNTIME_DIR is required')
+    lock = QLockFile(str(Path(runtime)/'vpn-app-isolation.lock'))
+    lock.setStaleLockTime(0)
+    socket_path = str(Path(runtime)/'vpn-app-isolation.sock')
+    if not lock.tryLock(100):
+        socket = QLocalSocket()
+        socket.connectToServer(socket_path)
+        if socket.waitForConnected(500):
+            socket.write(b'open')
+            socket.waitForBytesWritten(500)
+            return
+        raise SystemExit("Cannot lock singleton or reach the running instance")
+    QLocalServer.removeServer(socket_path)
+    server = QLocalServer()
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+    if not server.listen(socket_path):
+        raise SystemExit('Cannot create singleton socket')
+    window = Window(QSettings())
+    def activate() -> None:
+        connection = server.nextPendingConnection()
+        connection.close()
+        window.open_window()
+    server.newConnection.connect(activate)
+    if not args.tray:
+        window.show()
+    if args.smoke_test:
+        QTimer.singleShot(1500,app.quit)
+    raise SystemExit(app.exec())
+
+
+if __name__ == '__main__':
+    main()

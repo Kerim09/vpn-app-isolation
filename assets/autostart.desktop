@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=VPN App Isolation Tray
+Exec=/usr/bin/vpn-app-isolation --tray
+Icon=io.github.Kerim09.VpnAppIsolation
+Terminal=false
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-after=panel

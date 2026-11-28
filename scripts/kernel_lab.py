@@ -1,0 +1,104 @@
+#!/usr/bin/python3
+"""Synthetic kernel integration lab. Does NOT certify UFW, physical NM or MAX."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+
+def main() -> None:
+    root = Path(sys.argv[1]).resolve()
+    sys.path.insert(0,str(root/'src'))
+    from vpn_app_isolation.common import APP, HOST, NS, TABLE, VETH, run
+    from vpn_app_isolation.firewall.rules import guard_create, guard_update
+    from vpn_app_isolation.networking.discovery import Uplink
+    if os.geteuid() != 0 or os.getpid() != 1:
+        raise SystemExit('Must run under vm-kernel-test.sh with PID/mount/net isolation')
+    run(['/usr/bin/mount','--make-rprivate','/'])
+    run(['/usr/bin/mount','-t','tmpfs','-o','mode=0755','tmpfs','/run'])
+    run(['/usr/sbin/ip','link','set','lo','up'])
+    run(['/usr/sbin/sysctl','-qw','net.ipv4.ip_forward=1'])
+    run(['/usr/sbin/nft','-c','-f','-'],data=guard_create())
+    run(['/usr/sbin/nft','-f','-'],data=guard_create())
+    for name in [NS,'lab-wan','lab-vpn']:
+        run(['/usr/sbin/ip','netns','add',name])
+        run(['/usr/sbin/ip','-n',name,'link','set','lo','up'])
+    for host,peer,namespace,local,remote in [
+        (VETH,'vai-app',NS,HOST+'/30',APP+'/30'),
+        ('lab-eth','wan-end','lab-wan','198.51.100.2/24','198.51.100.1/24'),
+        ('lab-tun','vpn-end','lab-vpn','203.0.113.2/24','203.0.113.1/24')]:
+        run(['/usr/sbin/ip','link','add',host,'type','veth','peer','name',peer])
+        run(['/usr/sbin/ip','link','set',peer,'netns',namespace])
+        run(['/usr/sbin/ip','address','add',local,'dev',host])
+        run(['/usr/sbin/ip','link','set',host,'up'])
+        run(['/usr/sbin/ip','-n',namespace,'address','add',remote,'dev',peer])
+        run(['/usr/sbin/ip','-n',namespace,'link','set',peer,'up'])
+    run(['/usr/sbin/ip','-n',NS,'route','add','default','via',HOST])
+    run(['/usr/sbin/ip','route','add','default','via','203.0.113.1','dev','lab-tun'])
+    run(['/usr/sbin/ip','rule','add','pref','100','iif',VETH,'lookup',TABLE])
+    run(['/usr/sbin/ip','rule','add','pref','101','iif',VETH,'unreachable'])
+    run(['/usr/sbin/ip','route','add','unreachable','default','table',TABLE,'metric','32767'])
+    run(['/usr/sbin/ip','route','add','198.51.100.0/24','dev','lab-eth','table',TABLE])
+    run(['/usr/sbin/ip','route','add','default','via','198.51.100.1','dev','lab-eth','table',TABLE,'metric','100'])
+    index = int(Path('/sys/class/net/lab-eth/ifindex').read_text())
+    up = Uplink('lab-eth',index,'ethernet','198.51.100.2','198.51.100.0/24','198.51.100.1',100)
+    server = '''import socket,threading,time
+s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(("0.0.0.0",18080));s.listen()
+def tcp():
+ while True:
+  c,a=s.accept();c.sendall(b"direct");c.close()
+def udp():
+ u=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);u.bind(("0.0.0.0",53))
+ while True:
+  d,a=u.recvfrom(2048);u.sendto(d,a)
+threading.Thread(target=tcp,daemon=True).start();threading.Thread(target=udp,daemon=True).start();time.sleep(120)
+'''
+    servers = [subprocess.Popen(['/usr/sbin/ip','netns','exec',ns,'/usr/bin/python3','-I','-c',server],stdout=subprocess.DEVNULL) for ns in ['lab-wan','lab-vpn']]
+    time.sleep(0.3)
+    results = []
+    def probe(label: str, *, allowed: bool, udp: bool = False, destination: str = '198.51.100.1') -> None:
+        code = f'''import socket,sys
+s=socket.socket(socket.AF_INET,{'socket.SOCK_DGRAM' if udp else 'socket.SOCK_STREAM'});s.settimeout(.6)
+try:
+ s.connect(({destination!r},{53 if udp else 18080}));{'s.send(b"dns-probe")' if udp else ''}
+ data=s.recv(128);sys.exit(0 if data else 1)
+except OSError: sys.exit(1)
+'''
+        proc = subprocess.run(['/usr/sbin/ip','netns','exec',NS,'/usr/bin/python3','-I','-c',code],capture_output=True)
+        success = (proc.returncode == 0) == allowed
+        results.append({'name':label,'status':'PASS' if success else 'FAIL'})
+        print(results[-1],flush=True)
+    try:
+        probe('empty allow set blocks TCP',allowed=False)
+        run(['/usr/sbin/nft','-f','-'],data=guard_update(up))
+        probe('direct TCP despite host VPN default',allowed=True)
+        probe('direct UDP port 53 transport',allowed=True,udp=True)
+        probe('unknown VPN destination through allowed physical route has no server',allowed=False,destination='203.0.113.1')
+        # Deliberately select the forbidden interface in owned table. Guard must drop.
+        run(['/usr/sbin/ip','route','add','203.0.113.0/24','dev','lab-tun','table',TABLE])
+        probe('forbidden egress guard',allowed=False,destination='203.0.113.1')
+        run(['/usr/sbin/nft','-f','-'],data=guard_update(None))
+        probe('guard revoke blocks TCP',allowed=False)
+        probe('guard revoke blocks UDP',allowed=False,udp=True)
+        run(['/usr/sbin/ip','route','delete','default','table',TABLE,'metric','100'])
+        run(['/usr/sbin/nft','-f','-'],data=guard_update(up))
+        probe('unreachable default prevents main fallback',allowed=False)
+        # Force rule 100 table to be empty; terminal rule 101 still blocks.
+        run(['/usr/sbin/ip','route','flush','table',TABLE])
+        probe('terminal policy prevents empty table fallback',allowed=False)
+        print(json.dumps({'type':'synthetic-kernel-lab','checks':results,'ufw':'NOT RUN','MAX':'NOT RUN','physical_hardware':'NOT RUN'},indent=2))
+        if any(item['status']=='FAIL' for item in results):
+            raise SystemExit(1)
+    finally:
+        for process in servers:
+            process.terminate()
+            process.wait(timeout=3)
+        # Entire private network/mount namespace is destroyed by process exit.
+
+
+if __name__ == '__main__':
+    main()

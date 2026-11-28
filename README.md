@@ -1,0 +1,44 @@
+# VPN App Isolation
+
+Менеджер прямого сетевого выхода приложений для Ubuntu: выбранные приложения запускаются в отдельном network namespace и могут выходить через проверенные физические Ethernet/Wi-Fi. Остальная система сохраняет свою маршрутизацию, включая VPN.
+
+**0.1.0 — экспериментальный prerelease. Обязательные системные тесты не выполнены. Не заменяйте существующую изоляцию MAX на рабочей машине до испытаний в отдельной VM.** [Результаты](TEST_REPORT.md) · [Ограничения безопасности](SECURITY.md) · [English](README.en.md).
+
+Реализованы исходный код сетевого ядра с fail-closed порядком операций, выделенная таблица маршрутов и терминальный запрет fallback, UFW route permissions, отдельный nft drop guard/NAT, отключение IPv6 для изолированной группы, фиксированный DNS, системная D-Bus/Polkit-служба, непривилегированный Qt6 GUI, трей, XDG Autostart и обратимые desktop overrides. Проверки GUI и unit-тесты доступны без root; ядро сети и реальная работа MAX ещё не подтверждены системными испытаниями.
+
+GUI содержит обзор состояния, список приложений, настройки и диагностику. MAX автоматически ищется в XDG desktop entries и предлагается добавить. Native/DEB — первый поддерживаемый путь реализации. Flatpak, Snap и AppImage отображаются с причиной отказа. Автоматический перезапуск процессов, per-app namespace, multi-user и принудительное блокирование ручного запуска бинарника пока отсутствуют.
+
+## Установка и проверка
+
+Ubuntu 26.04/24.04 amd64; NetworkManager, systemd, UFW, Plasma Wayland/X11. Проверена сборка на 26.04; совместимость 24.04 требует runtime-тестов. Qt 6.10.2 включён в бинарный пакет с фиксированными хешами, см. [сторонние лицензии](THIRD_PARTY_NOTICES.md).
+
+Скачайте `.run` и `SHA256SUMS` из [Releases](https://github.com/Kerim09/vpn-app-isolation/releases), сверяйте суммы в каталоге загрузки:
+
+```bash
+sha256sum --ignore-missing -c SHA256SUMS
+chmod +x VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run
+./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --dry-run
+./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --check
+# Только в подготовленной тестовой системе:
+sudo ./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run
+vpn-app-isolation
+```
+
+`--check` возвращает ненулевой код при недостающих зависимостях. `--dry-run` ничего системного не меняет. GUI не запускать через sudo. Установщик не включает UFW, не меняет глобальный forwarding и не переносит MAX автоматически. До настройки администратором этих prerequisites сетевой выход остаётся заблокирован. Подробности: [установка, обновление, откат и удаление](docs/INSTALL.md).
+
+## Разработка
+
+```bash
+python3 -m venv --system-site-packages .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python scripts/fetch-wheels.py
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+python3 scripts/check.py
+python3 scripts/build.py
+```
+
+Для исходного GUI: `PYTHONPATH=src .venv/bin/python -m vpn_app_isolation.gui.main`. Не включайте приложения рабочей системы из экспериментального исходного запуска. [Архитектура](docs/ARCHITECTURE.md), [тестирование](docs/TESTING.md), [дорожная карта](ROADMAP.md), [статус](PROJECT_STATUS.md), [полное ТЗ](PROJECT_SPEC.md), [решения](DECISIONS.md).
+
+Диагностика read-only: `python3 scripts/audit.py --output .local/audit/manual.json`. Файл содержит приватные сведения, не прикладывайте его в GitHub. GUI экспортирует только allowlist статусов, без адресов, путей, PID, соединений и журналов.
+
+Лицензия исходников MIT. Выбор физического интерфейса не исключает VPN на роутере. Namespace не обеспечивает полную изоляцию от намеренно вредоносного приложения с доступом к IPC; прямой ручной запуск вне менеджера не контролируется.

@@ -14,6 +14,7 @@ from ..networking.discovery import discover
 from ..networking.engine import Engine
 from .diagnostics import inspect
 from .launch import launch, validate_app
+from .processes import processes
 
 LOG = logging.getLogger("vpn-app-isolation")
 
@@ -107,6 +108,8 @@ def main() -> None:
             except IsolationError:
                 status["vpn_or_unknown"] = []
             status["apps"] = registry["apps"]
+            status["app_processes"] = {key: processes(uid, app["executable"]) for key, app in registry["apps"].items()}
+            status["violations"] = [key for key, values in status["app_processes"].items() if any(not p["protected"] for p in values)]
             return json.dumps(status)
 
         @dbus.service.method(BUS, in_signature="s", out_signature="s", sender_keyword="sender")

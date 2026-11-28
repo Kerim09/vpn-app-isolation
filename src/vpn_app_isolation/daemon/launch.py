@@ -61,7 +61,7 @@ def launch_command(app: dict[str, Any], uid: int, extra: list[str], session: dic
            "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=/nonexistent/vai-system-bus",
            "NO_PROXY": "*", "no_proxy": "*", **session, **app["environment"]}
     args = expand(app["arguments"], extra, name=app["name"], icon=app["icon"], desktop=app["desktop"])
-    command = ["/usr/sbin/ip", "netns", "exec", NS, "/usr/bin/setpriv",
+    command = ["/usr/sbin/ip", "netns", "exec", NS, "/usr/bin/vai-enter", str(uid),
                f"--reuid={uid}", f"--regid={user.pw_gid}", "--clear-groups",
                "--bounding-set=-all", "--inh-caps=-all", "--ambient-caps=-all",
                "--no-new-privs", "/usr/bin/env", "-i",

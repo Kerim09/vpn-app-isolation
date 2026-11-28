@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+case "${1:-}" in
+    remove|purge) /usr/bin/systemctl daemon-reload ;;
+esac
+# Preserve private state/backups even on purge: user-controlled overrides must
+# never be forgotten before restoration. See docs/INSTALL.md for reviewed cleanup.

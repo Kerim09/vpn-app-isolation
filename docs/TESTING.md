@@ -1,0 +1,81 @@
+# Test plan and acceptance
+
+Use PASS / FAIL / BLOCKED / NOT RUN. Never infer success from installed rules or an external-IP page. Preserve raw evidence locally with 0700 directory / 0600 files; public reports contain only sanitized verdicts.
+
+## Unprivileged checks
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+python3 scripts/check.py
+python3 scripts/build.py
+./install.sh --dry-run
+./dist/VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --dry-run
+mkdir -p .local/runtime
+chmod 700 .local/runtime
+PYTHONPATH=src XDG_RUNTIME_DIR="$PWD/.local/runtime" QT_QPA_PLATFORM=offscreen \
+  .venv/bin/python -m vpn_app_isolation.gui.main --smoke-test
+```
+
+Qt is optional for pure unit tests; install pinned requirements in a local venv with system site packages for GUI. The sandbox cannot write the real /run/user singleton socket; source smoke uses an owned workspace runtime directory instead. This does not change the real desktop autostart or launch MAX.
+
+## Isolated kernel lab (root, disposable VM / hosted CI)
+
+Review the source and use a separate test VM, never the working host:
+
+```bash
+sudo ./scripts/vm-kernel-test.sh --disposable-vm
+```
+
+The wrapper creates private mount/net/PID namespaces, then masks /run with tmpfs. No host routes, firewall or /etc files are written. The lab creates only synthetic veth uplinks, documentation-address TCP/UDP servers, direct table and nft guard. It checks default-deny, direct TCP and UDP/53, forbidden egress, allow-set revocation, unreachable default and terminal-policy fallback. All resources disappear with the lab's private namespaces. Its JSON verdicts explicitly say physical hardware/UFW/MAX NOT RUN. UDP/53 echo tests transport only, not the DNS resolver. This is real kernel integration on synthetic interfaces, not simulated packet success and not the complete system matrix.
+
+If namespace creation or nft netlink access is denied, report BLOCKED. Do not remove sandbox restrictions to make it run. The GitHub hosted job, if available, uses an independent ephemeral runner; it never accesses the owner's desktop network.
+
+## Mandatory real Ubuntu matrix
+
+Use fresh snapshots of Ubuntu 26.04 and 24.04 amd64 with Plasma Wayland and X11, NetworkManager/UFW, a physical or separately controlled bridged Ethernet/Wi-Fi test connection and each relevant VPN. Keep another management channel. Record host/versions locally, snapshots, exact trigger time, pre/post route/rule/guard state and continuous traffic counters. A virtual-only CI runner cannot certify physical failover.
+
+| Case | Expected evidence / acceptance |
+|---|---|
+| Wi-Fi only / Ethernet only / both | Verified physical class; chosen metric/preference; TCP+UDP flow on only selected uplink |
+| VPN on / off / reconnect | Host control app follows normal routing; isolated streams never captured on VPN |
+| New unknown VPN | Candidate rejected positively; zero isolated payload on new interface |
+| DHCP/IP/gateway/Wi-Fi change | Guard revoke before reconfiguration; new correct direct route or BLOCKED |
+| Ethernet connect/disconnect | Configured priority selects valid uplink; no main fallback |
+| No physical link | New and existing TCP/UDP cease; unreachable policy; zero VPN packets |
+| IPv4 / IPv6 | IPv4 direct; isolated IPv6 blocked even with host IPv6 VPN default; other apps unchanged |
+| DNS | Real getaddrinfo inside app uses configured public IPv4 resolver over physical route only; host resolved/nscd paths unavailable |
+| TCP / UDP / long-lived streams | Capture/sockets/counters agree; transitions include established flows and UDP sessions |
+| Proxy environment / host proxy / LAN proxy | Proxy environment absent, host/LAN TCP blocked, known Unix brokers masked; custom IPC limitations recorded |
+| UFW reload / restart / disable | Scoped nft guard remains, no established accept bypass, no VPN leak window |
+| NetworkManager restart | Guard blocks/reconciles; foreign services/config unchanged |
+| Daemon SIGTERM / SIGKILL | ExecStopPost and retained guard block egress; apps cannot fallback |
+| GUI crash / exit | Service and guard continue; GUI exit never tears down protection |
+| Reboot / suspend/resume | Desktop GUI tray autostarts once without network wait; safe runtime reconstruction/reconciliation |
+| MAX system/user menu | User override active, DBusActivatable false, original parameters preserved; actual process namespace verified |
+| MAX children / existing instance | Every identifiable child stays in group netns; old outside instance refuses managed launch |
+| MAX update | Same desktop/executable path still intercepted; changed path/ID detected and re-enrolled |
+| Manager reinstall / update / rollback | Settings/backups retained; guard blocks on failure; no duplicate UFW permissions |
+| Manager full uninstall | Close apps first; original launchers restored exactly, only owned resources removed, foreign rules/services unchanged |
+| Polkit denied/inactive/other UID | No mutation or launch; no arbitrary root command/path possible |
+| Electron/Chromium sandbox | UID/groups/capabilities verified; native sandbox intact, no disabling flags |
+
+Read-only inspection examples, from the prepared VM only:
+
+```bash
+sudo ip netns list
+sudo ip -4 rule show
+sudo ip -4 route show table 42760
+sudo nft -a list table inet vai_guard
+sudo ufw status verbose
+sudo ip netns exec vai-direct ip -4 route
+sudo ip netns exec vai-direct ip -6 route
+sudo ip netns pids vai-direct
+sudo ip netns exec vai-direct ss -tupn
+sudo journalctl -u vpn-app-isolation.service --no-pager
+```
+
+For each MAX PID compare `stat -Lc %i /proc/<pid>/ns/net` with `/run/netns/vai-direct`; recursively enumerate PPIDs and helper executables. In `/proc/<pid>/status`, expect UID/GID of enrolled user, empty supplementary groups, CapInh/CapPrm/CapEff/CapBnd/CapAmb zero and NoNewPrivs 1. Check `/proc/<pid>/mountinfo` for known broker masks, nsswitch/resolv mounts. Audit app-specific proxies and single-instance sockets locally.
+
+Capture both physical and VPN interfaces before triggering transitions. Generate uniquely identifiable test payload from an isolated test process and verify **zero matching payload** on every VPN interface, not zero overall VPN traffic (other apps still use VPN). MAX may use encryption: correlate its actual tuples from the namespace, connection tracking and scoped guard counters with captures; lack of one external IP observation is insufficient. Include established traffic and sub-second transition windows. Do not publish captures, real addresses, routing dumps or user journals.
+
+Host-mutating commands such as UFW reload/disable, NM restart, VPN manipulation and reboot are intentionally not automated on the user's working machine. Run them under the VM snapshot plan and record results separately. A failed case blocks stable release. A prerelease may be published with explicit evidence and limitations.

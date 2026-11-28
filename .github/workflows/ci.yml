@@ -1,0 +1,62 @@
+name: Check, test and package
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Build and GUI prerequisites (ephemeral runner only)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils libegl1 libopengl0
+          python -m pip install --requirement requirements-dev.txt
+      - name: Source checks and unit tests
+        run: |
+          python scripts/check.py
+          PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Build exact artifacts
+        run: |
+          python scripts/fetch-wheels.py
+          python scripts/build.py
+          PYTHONPATH=src python -m unittest discover -s tests -v
+          cd dist
+          sha256sum -c SHA256SUMS
+          ./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --dry-run
+      - name: Offscreen GUI
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: src
+        run: |
+          mkdir -p .local/runtime
+          chmod 700 .local/runtime
+          XDG_RUNTIME_DIR="$PWD/.local/runtime" python -m vpn_app_isolation.gui.main --smoke-test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vpn-app-isolation-0.1.0-experimental
+          path: dist/*
+          retention-days: 7
+          if-no-files-found: error
+  synthetic-kernel-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Lab dependencies (ephemeral runner only)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iproute2 nftables
+      - name: Private namespace integration lab
+        run: sudo ./scripts/vm-kernel-test.sh --disposable-vm

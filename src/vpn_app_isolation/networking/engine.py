@@ -30,7 +30,11 @@ class Engine:
         rules = json.loads(self.run(["/usr/sbin/ip", "-j", "-4", "rule", "show"]))
         routes = json.loads(self.run(["/usr/sbin/ip", "-j", "-4", "route", "show", "table", "all"]))
         namespaces = self.run(["/usr/sbin/ip", "netns", "list"]).splitlines()
-        tables = json.loads(self.run(["/usr/sbin/nft", "-j", "list", "tables"]))
+        tables = json.loads(self.run(["/usr/sbin/nft", "-j", "list", "ruleset"]))
+        if any("flowtable" in item for item in tables["nftables"]):
+            raise IsolationError("Flow offload present; isolation requires a reviewed flowtable exclusion")
+        if not self.marker.exists() and (Path("/etc/netns") / NS).exists():
+            raise IsolationError("Reserved per-netns configuration exists; refusing adoption")
         if (any(x["ifname"] in {VETH, PEER} for x in links)
             or any(x.split()[0] == NS for x in namespaces if x.split())
             or any(x.get("priority") in {100, 101} for x in rules)
@@ -74,7 +78,7 @@ class Engine:
             self.run(["/usr/sbin/ip", "link", "set", VETH, "up"])
             from ..daemon.diagnostics import guard_fingerprint
             fingerprint = guard_fingerprint(json.loads(self.run(["/usr/sbin/nft", "-j", "list", "table", "inet", NFT_TABLE])))
-            atomic_json(self.marker, {"schema": 1, "phase": "ready", "ufw": saved_ufw, "boot": boot, "guard_fingerprint": fingerprint})
+            atomic_json(self.marker, {"schema": 1, "phase": "ready", "ufw": saved_ufw, "boot": boot, "guard_fingerprint": fingerprint, "veth_index": int(Path(f"/sys/class/net/{VETH}/ifindex").read_text()), "namespace_inode": Path(f"/run/netns/{NS}").stat().st_ino})
         else:
             value = json.loads(self.marker.read_text())
             self.block()
@@ -87,6 +91,9 @@ class Engine:
         dns_dir = Path("/etc/netns") / NS
         dns_dir.mkdir(parents=True, mode=0o755, exist_ok=True)
         (dns_dir / "resolv.conf").write_text("".join(f"nameserver {x}\n" for x in config["dns"]) + "options timeout:2 attempts:2\n")
+        nss = Path("/etc/nsswitch.conf").read_text().splitlines()
+        nss = [line for line in nss if not line.lstrip().startswith("hosts:")]
+        (dns_dir / "nsswitch.conf").write_text("\n".join(nss) + "\nhosts: files dns\n")
         # Disable host reverse-path filtering ONLY on our veth. VPN PBR would
         # otherwise cause false drops. No changes to physical/all settings.
         self.run(["/usr/sbin/sysctl", "-qw", f"net.ipv4.conf.{VETH}.rp_filter=0"])

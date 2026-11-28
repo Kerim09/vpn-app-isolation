@@ -1,13 +1,28 @@
 # Project status
 
-Version: 0.1.0 (experimental; not stable).
-Stage: 0 complete for unprivileged checks, stage 1 next.
-Completed: audit collector; private audit saved under .local/audit (ignored); installed MAX discovered in system and user XDG entries; existing namespace/Amnezia/Docker identified without alteration; Click&Paste local installer/tray/autostart reviewed read-only; gh identity Kerim09 confirmed; target repo absent.
-Changed: scripts/audit.py, persistent context.
-Tests: audit read-only collection PASS; privileged firewall inspection BLOCKED.
-Known issues: no root integration/system tests available, no implementation deployed, no existing MAX launcher changed. Original user MAX entry includes env assignment and D-Bus activation; launcher must handle these explicitly.
-Next step: implement network policy, scoped guard and UFW integration with negative tests.
-Continue: `PYTHONPATH=src python3 -m unittest discover -s tests -v`.
-Git: local main initialized, existing local identity preserved. GitHub: not yet created. Last verified commit: none (initial stage).
+Version: **0.1.0 experimental (not stable)**. Date: 2026-11-28.
+Current stage: source implementation 1–7 and local validation completed; stage 8 mandatory system acceptance BLOCKED/NOT RUN; stage 9 publication in progress.
 
-Implementation checkpoint: src package now contains guarded network engine, positive sysfs+NM discovery, UFW permissions, IPv4 NAT, blocked IPv6, sender-bound daemon API, Polkit actions, launcher, XDG discovery/overrides and real /proc membership diagnostics. 17 unit tests PASS. Runtime execution remains BLOCKED by missing privileges; GUI/packaging next. Last verified baseline commit: d3ffe63.
+Completed: read-only system/Click&Paste audit, full persistent specification, network policy/guard/UFW/NAT/IPv6 block/DNS-NSS/NM implementation, narrow D-Bus/Polkit service, protected user launch path/broker masking, native XDG/MAX discovery and reversible overrides, Qt GUI/tray/settings/diagnostics, install/update/remove scripts, DEB/self-extracting installer/SHA256, pinned Qt for 24.04, docs/license inventory, unit/source/package/GUI checks, hosted CI workflow and isolated kernel-lab script.
+
+Changed components: src/{networking,firewall,daemon,launchers,gui}, config, systemd, polkit, packaging, assets, scripts, tests, docs, workflows. Actual Python package paths are under src/vpn_app_isolation.
+
+Tests: 19 local unprivileged tests PASS; source Python/shell/XML/desktop checks PASS; real offscreen four-page GUI startup PASS with unavailable service shown honestly; DEB owner/mode/no-setuid checks PASS; source and .run dry-run PASS. `nft --check` BLOCKED by netlink permissions. No working host routes/firewall/system services/launchers changed. Existing MAX/Amnezia/Docker/namespace preserved. Raw evidence is ignored .local/audit only.
+
+Known gaps: live root/D-Bus/Polkit/UFW/kernel/physical/VPN/MAX testing pending; stage implementation is not acceptance. One UID/shared policy; unsupported packaging backends; manual binary bypass/remaining IPC; no automatic app restart; no automatic interrupted-creation repair; service-autostart toggle is documented command guidance; full removal of user preferences remains manual. See SECURITY.md, ROADMAP.md and TEST_REPORT.md.
+
+Artifacts (ignored dist): VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run; vpn-app-isolation_0.1.0_amd64.deb; SHA256SUMS. Root install/upgrade/removal has NOT RUN. Backups/rollback are code-reviewed, not system-certified.
+
+Next concrete step: scan/stage/commit, create Kerim09/vpn-app-isolation, push main, inspect independent CI and fix failures, publish **prerelease** only. Then run prepared VM acceptance matrix before any MAX migration.
+
+Continue commands:
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+python3 scripts/check.py
+.venv/bin/python scripts/fetch-wheels.py
+python3 scripts/build.py
+# Separate disposable VM only:
+sudo ./scripts/vm-kernel-test.sh --disposable-vm
+```
+
+Git: local main, no history overwritten. GitHub identity verified Kerim09; repository publication pending. Last verified implementation checkpoint: 1004153 (17 tests); latest working tree adds GUI/packaging/security hardening, 19 tests PASS. Subsequent commit hashes and CI results will be appended after publication.

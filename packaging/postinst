@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+if [ "${1:-}" = configure ]; then
+    # dpkg payload is root-owned. Root service must never import user site/PYTHONPATH.
+    /usr/bin/install -d -m 0700 /var/lib/vpn-app-isolation
+    /usr/bin/systemctl daemon-reload
+    /usr/bin/systemctl enable vpn-app-isolation.service
+    /usr/bin/systemctl restart vpn-app-isolation.service
+    /usr/bin/update-desktop-database /usr/share/applications
+fi

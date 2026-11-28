@@ -1,11 +1,48 @@
-# Test report
+# Test report — 0.1.0 experimental
 
-Statuses: PASS / FAIL / BLOCKED / NOT RUN. Code existence is not evidence of isolation.
+Statuses are PASS / FAIL / BLOCKED / NOT RUN. Configuration/code existence is not proof of isolation. Mandatory system acceptance has not passed.
 
-Real: read-only host audit PASS for OS/kernel/Plasma/NM/links/addresses/routes/rules/netns/resolved/services/packages/process listing; no host mutation. Ubuntu 26.04, Plasma 6.6.7, NetworkManager 1.54.3. MAX system + user desktop entries found.
-BLOCKED: UFW/nft/iptables inspection requires privileges; LXC network query unavailable in sandbox. PySide6 not installed at initial inspection.
-Simulated/unit: NOT RUN (stage 0).
-Mandatory system matrix: all NOT RUN / BLOCKED pending disposable privileged VM; see PROJECT_SPEC §15. No product stability claim.
-Private raw evidence: .local/audit/initial.json (excluded from Git). Do not upload.
+## Real local checks
 
-Stage 1–4 implementation checkpoint: 17 real unprivileged unit tests PASS (`PYTHONPATH=src python3 -m unittest discover -s tests -v`). These exercise validation, failure revocation, ordering, physical classification, field codes, reversible overrides, sandbox-flag refusal, credential-drop command construction, guard fingerprint, and safe export. Engine command execution is mocked; no kernel/firewall success is inferred. D-Bus/Polkit and privileged launch are NOT RUN.
+| Check | Status | Evidence / limits |
+|---|---|---|
+| Read-only audit | PASS | Ubuntu 26.04, Plasma 6.6.7, NM 1.54.3; links/routes/rules/netns/resolved/process/package listing; raw reports ignored under .local/audit, 0600 |
+| Existing environment preservation | PASS | No host networking, existing namespace, MAX overrides, AmneziaVPN or Click&Paste modifications performed |
+| 19 unit/package tests | PASS | `PYTHONPATH=src python3 -m unittest discover -s tests -v`; validation, field codes, restore, export, failure revocation, command ordering, physical classification, DEB modes |
+| Python/shell/XML/desktop checks | PASS | `python3 scripts/check.py`; tracked credential scan included; new files rescanned before publication |
+| GUI offscreen startup | PASS | Four real Qt pages constructed; MAX discovery; unavailable service reported ERROR, not protected; screenshot retained privately |
+| Installer/package build | PASS | dpkg-deb build, exact named .run, SHA256SUMS, archive payload verification; no root installation |
+| DEB owner/mode/capabilities design | PASS | Every archive member root:root, no group/world write, no setuid/setgid bits; this does not certify live capabilities |
+| Source/.run --help/--check/--dry-run | PASS | Read-only modes exercised; dependency checks correct for bundled Qt |
+| nft syntax/netlink validation | BLOCKED | `nft --check` fails cache initialization: Operation not permitted; no parser/kernel validity claim |
+| Privileged UFW/nft/iptables audit | BLOCKED | Root unavailable in sandbox; scripts/audit.py supports user-run read-only privileged collection |
+| Live D-Bus/Polkit/child mounts | NOT RUN | Prepared system service only; no deployment on working host |
+| Actual Plasma tray/singleton/login | NOT RUN | Offscreen is not native KDE integration proof |
+
+## Unit simulation boundary
+
+Engine subprocess behavior is mocked in unit tests. Failure injection verifies that the final attempted operation revokes egress, unreachable routes are installed before choosing an uplink, and allow-set commit is last. These are genuine tests of Python planning behavior, **not successful network packets**. Physical classification uses synthetic sysfs fixtures. Root command construction tests verify order and variable handling; kernel credential/mount behavior remains untested locally.
+
+## Synthetic kernel lab
+
+Local execution: BLOCKED (requires root/unshare/nft permissions); not attempted through a sandbox bypass. `scripts/vm-kernel-test.sh --disposable-vm` prepares a private net/mount/PID lab with synthetic direct/VPN veth and local TCP/UDP servers, no internet. Hosted Actions job may supply independent evidence; record its actual result separately. UFW, real DNS resolution, hardware, MAX and desktop acceptance remain NOT RUN even if this lab passes.
+
+## Mandatory real system matrix
+
+| Scenario group | Status |
+|---|---|
+| Physical Wi-Fi only, Ethernet only, both, priority failover | BLOCKED |
+| VPN on/off/reconnect/new unknown VPN | BLOCKED |
+| DHCP, IP/gateway/Wi-Fi changes, direct link loss | BLOCKED |
+| IPv4, IPv6, real DNS, real TCP/UDP and continuous established flows | BLOCKED |
+| System/local proxies and known/custom Unix networking brokers | BLOCKED |
+| UFW reload/restart/disable, FORWARD established ordering | BLOCKED |
+| NetworkManager restart; daemon SIGTERM/SIGKILL; GUI crash | BLOCKED |
+| Reboot, suspend/resume, actual tray/autostart/Wayland/X11 | NOT RUN |
+| MAX real main/children/socket tuples/menu/URL/single-instance/update | BLOCKED |
+| Reinstall/update/rollback/full uninstall/foreign rules preservation | NOT RUN |
+| Polkit denied/inactive/other UID; root capability and sandbox checks | BLOCKED |
+| Packet capture of transition windows on physical+VPN interfaces | BLOCKED |
+| Ubuntu 24.04 runtime compatibility | NOT RUN |
+
+Expected evidence and safe VM instructions are in docs/TESTING.md. No stable product or actual MAX isolation claim is made.

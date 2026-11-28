@@ -55,6 +55,25 @@ def main():
     result["legacy_files"] = []
     for root in [Path("/etc/systemd/system"), Path("/usr/local/bin"), Path("/usr/local/sbin"), Path("/etc/NetworkManager/dispatcher.d")]:
         result["legacy_files"] += [str(p) for p in root.glob("*") if any(x in p.name.lower() for x in ("msi", "isola", "max", "amnez", "vpn"))]
+    result["legacy_script_checks"] = {}
+    roots = ["/etc/systemd/system", "/usr/local/bin", "/usr/local/sbin", str(Path.home()/"bin"), str(Path.home()/".local/bin"), str(Path.home()/".config/systemd/user")]
+    for root in roots:
+        if not Path(root).exists():
+            continue
+        try:
+            found = subprocess.run(["rg", "-l", "msi-wan|msi-vpn|MSI.Split|netns.*max|ip.netns", root], capture_output=True, text=True, timeout=10)
+            result["legacy_script_checks"][root] = found.stdout.splitlines()
+        except (OSError, subprocess.TimeoutExpired):
+            result["legacy_script_checks"][root] = "BLOCKED"
+    result["proxy_configuration_flags"] = {}
+    for candidate in [Path("/etc/environment"), Path.home()/".config/kioslaverc", Path.home()/".config/kdeglobals"]:
+        try:
+            lines = candidate.read_text().splitlines()
+            result["proxy_configuration_flags"][str(candidate)] = {
+                "proxy_keys_present": [line.split("=", 1)[0].strip() for line in lines if "proxy" in line.lower() and "=" in line],
+                "kde_proxy_type": next((line.partition("=")[2].strip() for line in lines if line.startswith("ProxyType=")), "UNKNOWN")}
+        except OSError:
+            pass
     result["proxy_variables_present"] = sorted(k for k in os.environ if "proxy" in k.lower())
     result["proxy_config_files_present"] = [str(p) for p in [Path("/etc/environment"), Path.home()/".config/kioslaverc"] if p.exists()]
     args.output.parent.mkdir(parents=True, exist_ok=True)

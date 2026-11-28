@@ -1,0 +1,74 @@
+# Установка, обновление, rollback, удаление / Installation lifecycle
+
+Версия экспериментальная; сначала disposable Ubuntu VM. Не мигрируйте рабочую изоляцию MAX до PASS обязательной матрицы.
+
+## Read-only checks
+
+```bash
+./install.sh --help
+./install.sh --check
+./install.sh --dry-run
+python3 scripts/audit.py --output .local/audit/before.json
+# При необходимости вручную вне Codex, без системных изменений:
+sudo python3 scripts/audit.py --output /root/vai-audit.json
+```
+
+Audit uses exclusive-create output and 0600 permissions; raw data is sensitive. Never upload it. `--check` tests OS/architecture/dependencies; it does not certify networking or Polkit. Dry-run succeeds while showing missing packages. System compatibility: Ubuntu 26.04/24.04 amd64. Qt wheels are pinned by filename/hash and bundled for both distributions. Default distro Python ABI plus binary wheel compatibility still needs 24.04 runtime testing.
+
+## Build and install
+
+```bash
+.venv/bin/python scripts/fetch-wheels.py
+python3 scripts/build.py
+cd dist
+sha256sum -c SHA256SUMS
+./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --check
+sudo ./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run
+# Alternative (same dpkg lifecycle/dependencies):
+sudo apt install ./vpn-app-isolation_0.1.0_amd64.deb
+```
+
+The `.run` verifies its embedded payload hash before extraction into a private mktemp directory, then invokes the local installer. It executes no downloaded scripts. Qt wheel downloads happen only during unprivileged build, with exact hashes. apt resolves normal Ubuntu dependencies. No pip runs as root. Only root actual install is supported; GUI starts separately as user or from XDG Autostart after login. There is no wait for VPN/DNS/network in GUI startup.
+
+Installed resources: `/usr/lib/vpn-app-isolation`, `/usr/bin/{vpn-app-isolation,vai-*}`, one systemd service, one NM dispatcher, one D-Bus policy, Polkit actions, manager desktop/icon, XDG tray autostart. Config is `/etc/vpn-app-isolation/config.json`, private root state/backups `/var/lib/vpn-app-isolation`. Per-user desktop backups are `~/.local/state/vpn-app-isolation/overrides`. Package code is 0644/0755 root:root, no setuid. Only project config files are backed up, never VPN secrets or foreign firewall configuration.
+
+The service does not create networking until explicit enrollment. Existing MAX desktop files are untouched during install. Review UFW status and forwarding before enrollment:
+
+```bash
+sudo ufw status verbose
+sysctl net.ipv4.ip_forward
+sudo systemctl status vpn-app-isolation.service
+```
+
+If UFW is inactive or forwarding is 0, the daemon blocks network access. Do not blindly enable forwarding/UFW on an existing remote or VPN-managed host. In a prepared VM an administrator may explicitly configure them following the host's firewall requirements; no script in this project changes these global decisions automatically. A restrictive VPN kill switch can block direct traffic; it is never removed automatically.
+
+GUI discovery prioritizes MAX, preserving the known env `QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu`. Native binary updates at the same path keep the launcher, but changing desktop IDs, copied shortcuts or executable paths requires recheck. Close previously unisolated MAX yourself; launcher refuses identified existing outside instances. Do not disable Electron/QtWebEngine sandbox on launch failures.
+
+## Update and rollback
+
+New `.run` / DEB uses dpkg upgrades; settings/registry/desktop backups are preserved. Installed service is blocked and stopped during upgrades. The wrapper installer makes timestamped private project-only backups, retains the last successful DEB, and stores it as `rollback.deb` in the next update's backup directory. On installation failure it leaves the guard blocked and prints the backup location. A first install has no previous version to roll back to. apt dependency transactions are not globally rolled back.
+
+From a checked source checkout:
+
+```bash
+./update.sh --dry-run
+sudo ./update.sh
+sudo ./update.sh --rollback /var/lib/vpn-app-isolation/backups/<stamp>
+```
+
+Rollback installs the cached previous package and preserves current settings; it is a code rollback, not a blind filesystem restore. An administrator must review any schema incompatibility and private config backup before restoring old configuration. No unconditional automatic restart with permissive rules is attempted on failure.
+
+## Remove
+
+Close every isolated application first. The package prerm blocks and stops the service, refuses remaining namespace processes or changed runtime identities, restores recorded desktop overrides as the enrolled user (not root), deletes only owned UFW grants/veth/netns/rules/table/NAT/config bind sources, then permits package removal.
+
+```bash
+./uninstall.sh --dry-run
+sudo ./uninstall.sh
+# equivalent package lifecycle:
+sudo apt remove vpn-app-isolation
+```
+
+Externally edited overrides cause removal to refuse rather than overwrite user changes. Restore using the private `original.desktop` backup after reviewing it, then retry. Interrupted network creation also refuses speculative cleanup: use read-only audit/journal to inspect the partial resources, keep guard empty, and repair only after confirming ownership; do not reset UFW or flush rulesets. Full automated partial-creation repair is a known missing component.
+
+User QSettings, private package state/backups, GUI autostart override and conffiles may remain for recovery. dpkg purge removes package conffiles, but intentionally retains private backups. Once launchers are verified restored and no namespace processes/resources remain, the owner can review and delete these private directories themselves. UFW, VPN clients, Docker/LXC, their rules and services are never uninstalled. Full uninstall acceptance is NOT RUN.

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=VPN App Isolation
+Comment=Manage direct-only application networking
+Comment[ru]=Изоляция приложений от VPN
+Exec=/usr/bin/vpn-app-isolation
+Icon=io.github.Kerim09.VpnAppIsolation
+Categories=Network;Security;Qt;
+Terminal=false
+StartupNotify=true

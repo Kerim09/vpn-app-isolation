@@ -1,0 +1,53 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+vai_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+vai_mode=${1:-install}
+case "$vai_mode" in
+    --help|-h)
+        echo 'Usage: ./install.sh [--help|--check|--dry-run]'
+        echo 'Experimental Ubuntu 24.04/26.04 amd64 package. Use sudo only for actual install.'
+        exit 0 ;;
+    --check|--dry-run|install) ;;
+    *) echo 'Unknown option' >&2; exit 2 ;;
+esac
+. /etc/os-release
+if [[ "$ID" != ubuntu || ! "$VERSION_ID" =~ ^(24\.04|26\.04)$ || "$(dpkg --print-architecture)" != amd64 ]]; then
+    echo 'Supported: Ubuntu 24.04/26.04 amd64 only' >&2; exit 1
+fi
+echo "Ubuntu $VERSION_ID amd64. Target user: ${SUDO_USER:-$(id -un)}."
+echo 'Plan: install root-owned Python/Qt application, system service, Polkit, XDG tray autostart.'
+echo 'Preserve config, launcher backups and registry. No UFW reset, VPN change or MAX migration.'
+echo 'Networking remains unconfigured until explicit app enrollment. IPv4 forwarding must be reviewed separately.'
+vai_missing=0
+for vai_package in python3-dbus python3-gi iproute2 nftables ufw network-manager policykit-1 desktop-file-utils; do
+    if ! dpkg-query -W -f='${db:Status-Status}' "$vai_package" 2>/dev/null | /usr/bin/grep -qx installed; then
+        echo "Missing dependency (apt will resolve): $vai_package"
+        vai_missing=1
+    fi
+done
+if [[ "$vai_mode" == --dry-run ]]; then exit 0; fi
+if [[ "$vai_mode" == --check ]]; then exit "$vai_missing"; fi
+if [[ "$EUID" != 0 ]]; then echo 'Run sudo ./install.sh for installation; --check/--dry-run do not need root.' >&2; exit 1; fi
+vai_deb="$vai_root/vpn-app-isolation_0.1.0_amd64.deb"
+if [[ ! -f "$vai_deb" ]]; then
+    vai_deb="$vai_root/dist/vpn-app-isolation_0.1.0_amd64.deb"
+fi
+if [[ ! -f "$vai_deb" ]]; then echo 'Build first: python3 scripts/build.py' >&2; exit 1; fi
+vai_backup="/var/lib/vpn-app-isolation/backups/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+install -d -m 0700 "$vai_backup"
+# Back up only this project's files, never unrelated firewall/VPN files.
+for vai_path in /etc/vpn-app-isolation /usr/lib/vpn-app-isolation /var/lib/vpn-app-isolation/applications.json /var/lib/vpn-app-isolation/network.json; do
+    if [[ -e "$vai_path" ]]; then cp -a --parents -- "$vai_path" "$vai_backup/"; fi
+done
+if [[ -f /var/lib/vpn-app-isolation/previous.deb ]]; then
+    cp -a /var/lib/vpn-app-isolation/previous.deb "$vai_backup/rollback.deb"
+fi
+if ! apt-get -o Dpkg::Options::=--force-confold install --yes "$vai_deb"; then
+    if [[ -x /usr/lib/vpn-app-isolation/block.sh ]]; then /usr/lib/vpn-app-isolation/block.sh; fi
+    echo "Installation failed. Guard kept blocked. Backup: $vai_backup" >&2
+    echo 'Rollback: sudo ./update.sh --rollback /var/lib/vpn-app-isolation/backups/<stamp>' >&2
+    exit 1
+fi
+install -m 0600 "$vai_deb" /var/lib/vpn-app-isolation/previous.deb
+echo 'Installed. Start vpn-app-isolation as your desktop user. Review docs/TESTING.md before enrolling MAX.'
