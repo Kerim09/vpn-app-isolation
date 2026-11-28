@@ -54,3 +54,5 @@ python3 scripts/build.py
 Read-only диагностика: `python3 scripts/diagnose.py` (локальный отчёт 0600, без сетевых проб и перезапуска служб). Для публикации только allowlist: `python3 scripts/diagnose.py --sanitized`. [Безопасная установка, приёмка и полный откат](docs/ACCEPTANCE_UBUNTU.md), [подготовка миграции MAX и резервные копии](docs/MIGRATION_MAX.md). Миграционные скрипты не отключают существующую сетевую изоляцию.
 
 Дополнительно прошли 61 unit/package-тестов, 46 проверок установленной системы в отдельном systemd-контейнере и по 5 нативных проверок GUI в KDE Wayland и XWayland. [Точные результаты](docs/ci-evidence-0.1.2.json), [GUI](docs/gui-evidence-0.1.2.json). Prepare миграции требует явного вызова/Polkit и находит native entry под старым пользовательским override; старый launcher сохраняется до подтверждённого ACTIVE запуска.
+
+See [GUI stability](docs/GUI_STABILITY.md), [diagnostics](docs/DIAGNOSTICS.md) and [UFW readiness](docs/UFW_SETUP.md) for the 0.2.1 stabilization work.

@@ -46,12 +46,12 @@ def build(out: Path) -> Path:
     shutil.copytree(ROOT/'src/vpn_app_isolation', base/'vpn_app_isolation', ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     shutil.copytree(ROOT/'packaging/third-party-licenses', base/'licenses')
     entrypoints = {'vpn-app-isolation':'gui.main', 'vai-launch':'launchers.client', 'vai-daemon':'daemon.service',
-                   'vai-offline':'offline', 'vai-enter':'daemon.enter', 'vai-file':'file_exchange', 'vai-maintenance':'daemon.maintenance', 'vai-restore':'launchers.restore'}
+                   'vai-diagnose':'diagnose', 'vai-offline':'offline', 'vai-enter':'daemon.enter', 'vai-file':'file_exchange', 'vai-maintenance':'daemon.maintenance', 'vai-restore':'launchers.restore'}
     for name,module in entrypoints.items():
         path = stage/'usr/bin'/name
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_text('#!/usr/bin/python3 -I\nimport sys\nsys.path.insert(0, "/usr/lib/vpn-app-isolation")\n'
-                        +('sys.path.insert(0, "/usr/lib/vpn-app-isolation/vendor")\n' if name == 'vpn-app-isolation' else '')
+                        +('sys.path.insert(0, "/usr/lib/vpn-app-isolation/vendor")\n' if name in ('vpn-app-isolation', 'vai-diagnose') else '')
                         +f'from vpn_app_isolation.{module} import main\nmain()\n')
         path.chmod(0o755)
     files = {

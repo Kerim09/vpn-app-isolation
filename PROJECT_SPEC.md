@@ -69,3 +69,7 @@ Unit/integration/system tests; временные namespaces/отдельная 
 ## v0.2.0
 
 [Обязательные этапы и критерии системной песочницы](docs/V0.2_REQUIREMENTS.md) дополняют сетевую спецификацию.
+
+## v0.2.1 — стабилизация
+
+Сохранить контракт v0.2.0, стабилизировать P0 lifecycle Qt и fail-closed, затем проверить UFW и межсистемную совместимость. Обязательная матрица включает установленный пакет Ubuntu 24.04 и Ubuntu 26.04/Python 3.14, GUI и tray Wayland/XWayland, потерю/задержку daemon, стресс 1000 refresh / 100 close/reopen и длительный режим 30 минут, upgrade из 0.2.0, rollback и новую сессию. Диагностика по умолчанию read-only и обезличена. Источник первопричины каждого нативного падения отмечать отдельно. План включения UFW проверять на disposable VM, учитывая Docker, LXC, AmneziaVPN, Thunderbird, MAX и независимые nftables/iptables-nft policies. До аппаратной проверки выпускается только prerelease.

@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 from .. import __version__
 from ..common import APP, NFT_TABLE, TABLE, VETH, IsolationError, interface_name, run
+from ..firewall.ufw import observe
 from ..networking.engine import Engine
 from ..networking.identity import matches_identity, runtime_identity
 from .processes import processes
@@ -44,6 +45,8 @@ def inspect(engine: Engine, uid: int, execute: Callable[..., str] = run) -> dict
     checks = dict.fromkeys(("guard", "namespace", "identity", "policy", "ufw", "forwarding", "allow_set", "route"), False)
     error = engine.last_error
     observation_failed = False
+    ufw = observe(execute)
+    checks["ufw"] = ufw == "ACTIVE"
     try:
         guard = json.loads(execute(["/usr/sbin/nft", "-j", "list", "table", "inet", NFT_TABLE]))
         marker = json.loads(engine.marker.read_text())
@@ -53,7 +56,6 @@ def inspect(engine: Engine, uid: int, execute: Callable[..., str] = run) -> dict
         checks["identity"] = matches_identity(marker, actual)
         rules = json.loads(execute(["/usr/sbin/ip", "-j", "-4", "rule", "show"]))
         checks["policy"] = any(x.get("priority") == 100 and x.get("iif") == VETH and str(x.get("table")) == TABLE for x in rules) and any(x.get("priority") == 101 and x.get("iif") == VETH and x.get("action", x.get("type")) == "unreachable" for x in rules)
-        checks["ufw"] = "Status: active" in execute(["/usr/sbin/ufw", "status"])
         checks["forwarding"] = execute(["/usr/sbin/sysctl", "-n", "net.ipv4.ip_forward"]).strip() == "1"
         values = [x["set"].get("elem", []) for x in guard["nftables"] if "set" in x and x["set"].get("name") == "physical"]
         allowed = values[0] if values else []
@@ -71,7 +73,7 @@ def inspect(engine: Engine, uid: int, execute: Callable[..., str] = run) -> dict
     protected = not observation_failed and all(checks[key] for key in ("guard", "policy", "allow_set", "namespace", "identity"))
     active = protected and all(checks.values()) and engine.active is not None
     return {"service": "running", "state": "ACTIVE" if active else ("BLOCKED" if protected and engine.active is None else "ERROR"),
-            "checks": checks, "uplink": engine.active.json() if engine.active else None,
+            "ufw_state": ufw, "checks": checks, "uplink": engine.active.json() if engine.active else None,
             "error": error, "processes": processes(uid) if uid else [],
             "last_test": "NOT RUN", "system_acceptance": "BLOCKED"}
 

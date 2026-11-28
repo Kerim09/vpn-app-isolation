@@ -6,6 +6,7 @@ import logging
 import os
 from pathlib import Path
 import signal
+from time import monotonic
 from typing import Any
 
 from ..common import (ACTION, BUS, OBJECT, STATE, IsolationError, app_id,
@@ -38,6 +39,8 @@ def main() -> None:
     children: dict[str, Any] = {}
     last_signature: str | None = None
     initialized = False
+    last_fault: tuple[str, float] | None = None
+    last_block: str | None = None
 
     def authorize(sender: str, interactive: bool) -> int:
         if not sender or not sender.startswith(":"):
@@ -66,7 +69,7 @@ def main() -> None:
         registry.update(replacement)
 
     def tick() -> bool:
-        nonlocal last_signature, initialized
+        nonlocal last_signature, initialized, last_block, last_fault
         try:
             if not registry["uid"]:
                 return True
@@ -74,24 +77,46 @@ def main() -> None:
             if not initialized:
                 engine.ensure(config)
                 initialized = True
-            uplinks, unknown = discover(config)
-            signature = json.dumps([x.json() for x in uplinks], sort_keys=True) + json.dumps(config)
             health = inspect(engine, registry["uid"])
-            if health["state"] == "ERROR":
+            checks = health.get("checks", {})
+            ufw = health.get("ufw_state", "UNKNOWN")
+            # A healthy guard with an open allowance must close when a
+            # prerequisite is lost. Re-observe the empty set before proceeding.
+            if engine.active and ufw != "ACTIVE" and all(
+                    checks.get(key) for key in ("guard", "namespace", "identity", "policy", "allow_set")):
                 engine.block()
+                health = inspect(engine, registry["uid"])
+            if health["state"] == "ERROR":
                 raise IsolationError("Runtime guard/policy integrity check failed; protection blocked")
-            if signature != last_signature or engine.last_error:
+            uplinks, _ = discover(config)
+            signature = json.dumps([ufw, checks.get("forwarding"), [x.json() for x in uplinks], config], sort_keys=True)
+            if signature != last_signature:
                 engine.reconcile(config)
-                last_signature = signature
+                # A second UFW observation may disagree with the first.
+                # Retry while prerequisites and the selected uplink are present.
+                if ufw == "ACTIVE" and checks.get("forwarding") and uplinks and not engine.active:
+                    last_signature = None
+                else:
+                    last_signature = signature
+            reason = engine.last_error
+            if reason != last_block:
+                LOG.info("Network state: %s", reason or "reconciled")
+                last_block = reason
+            last_fault = None
             for identifier, process in list(children.items()):
                 if process.poll() is not None:
                     children.pop(identifier)
         except Exception as exc:
+            last_signature = None
             engine.last_error = str(exc)
-            LOG.exception("Reconciliation failed; egress revoked")
+            fault = type(exc).__name__ + ": " + str(exc)
+            now = monotonic()
+            if last_fault is None or last_fault[0] != fault or now - last_fault[1] >= 60:
+                LOG.exception("Reconciliation failed; revoking egress")
+                last_fault = (fault, now)
             try:
                 engine.block()
-            except IsolationError:
+            except (IsolationError, OSError):
                 LOG.error("Cannot update guard; administrative diagnosis required")
         return True
 
@@ -154,6 +179,7 @@ def main() -> None:
         @dbus.service.method(BUS, in_signature="s", out_signature="", sender_keyword="sender")
         @api_error
         def Configure(self, payload: str, sender: str = "") -> None:
+            nonlocal last_signature
             authorize(sender, True)
             if len(payload) > 8192:
                 raise IsolationError("Configuration too large")
@@ -166,6 +192,7 @@ def main() -> None:
             engine.block()
             atomic_json(CONFIG, config, 0o644)
             engine.ensure(config)
+            last_signature = None
             logging.getLogger().setLevel(config["log_level"])
             tick()
 

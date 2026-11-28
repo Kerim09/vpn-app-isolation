@@ -62,3 +62,7 @@ Reserved resource names are not ownership proof. Engine.block requires a current
 ## ADR-019 — separate offline launch and policy templates
 
 Implement a desktop-user Bubblewrap backend for offline, headless native commands first. No additional privileged daemon method is required. A fresh offline network namespace is appropriate only for offline mode. Combined direct mode requires preserving the verified existing namespace and checking the full process tree. Profile import carries only enumerated policy values. User-selected file exchange copies a pinned regular inode into an unnamed file, publishes it without overwrite and grants no directory access.
+
+## ADR-020 — Qt-affine GUI and observed UFW prerequisites
+
+Python I/O tasks carry plain data and no Qt references. The main-thread timer owns completion delivery and a bounded queue coalesces status polling. A separate parented QProcess handles offline launches. On shutdown pending operations are cancelled and late replies have no Qt callback. An already delivered daemon request can complete separately. UFW active/inactive/unavailable/unknown comes from the command, not its service unit. Reconciliation closes egress before changes and checks UFW again before reopening the guard.

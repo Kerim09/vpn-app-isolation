@@ -112,11 +112,10 @@ while True:
                     restarted.ensure(config);restarted.reconcile(config)
                     verdict('restart reuses exact namespace safely',inspect(restarted,0)['state']=='ACTIVE' and Path('/run/netns/'+NS).stat().st_ino==record['namespace_inode'] and packet())
                     run(['/usr/sbin/ufw','--force','disable'])
-                    try:
-                        restarted.reconcile(config)
-                    except IsolationError:
-                        pass
-                    verdict('inactive UFW forces Engine closed',inspect(restarted,0)['state']=='BLOCKED' and not packet())
+                    restarted.reconcile(config)
+                    health = inspect(restarted, 0)
+                    verdict('inactive UFW is normal and forces Engine closed',
+                            health['state']=='BLOCKED' and health['ufw_state']=='INACTIVE' and not packet())
                     run(['/usr/sbin/ufw','--force','enable']);restarted.reconcile(config)
                     verdict('UFW restoration recovers Engine direct path',inspect(restarted,0)['state']=='ACTIVE' and packet())
                     changed = {**record,'veth_index':record['veth_index']+1000}

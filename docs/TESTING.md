@@ -130,3 +130,7 @@ The final TUN extension creates a real kernel TUN using a temporary0600 characte
 ## 0.2 offline and application acceptance
 
 Run the ordinary test suite against the rebuilt DEB. For the separate strict MAX session use the scenario matrix in [the acceptance contract](V0.2_REQUIREMENTS.md), an artificial account and dummy media/files. Record the exact package hashes, kernel, desktop backend and independent broker observations. Test revocation during a live stream before claiming support.
+
+## 0.2.1 stability
+
+Run `scripts/gui-stress-test.py` against the bundled Qt on both distro versions. See [GUI stability](GUI_STABILITY.md) for the long profile, native tray, and recorded outcome. Installed lifecycle now adds a resolute userspace guest on the Ubuntu 26.04 runner, using the verified 0.2.0 installer for upgrade and rollback. Actual native KDE autostart on fresh login and the physical VPN/container matrix remain separate work.

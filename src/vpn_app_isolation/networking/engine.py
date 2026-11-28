@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 from ..common import (APP, HOST, NFT_TABLE, NS, PEER, PREF, STATE, SUBNET,
                       TABLE, VETH, IsolationError, atomic_json, run)
+from ..firewall.ufw import observe
 from ..firewall.rules import guard_create, guard_update, ufw_permission
 from .discovery import Uplink, discover
 from .identity import require_identity, runtime_identity
@@ -246,9 +247,12 @@ class Engine:
             self.run(["/usr/sbin/ip", "route", "flush", "table", TABLE])
             self.run(["/usr/sbin/ip", "route", "add", "unreachable", "default", "table", TABLE, "metric", "32767"])
             if self.run(["/usr/sbin/sysctl", "-n", "net.ipv4.ip_forward"]).strip() != "1":
-                raise IsolationError("IPv4 forwarding disabled; explicit administrator decision required")
-            if "Status: active" not in self.run(["/usr/sbin/ufw", "status"]):
-                raise IsolationError("UFW inactive; egress remains blocked")
+                self.last_error = "IPv4 forwarding disabled; explicit administrator decision required"
+                return
+            ufw = observe(self.run)
+            if ufw != "ACTIVE":
+                self.last_error = f"UFW {ufw.lower()}; egress remains blocked"
+                return
             uplinks, _ = discover(config)
             uplink = uplinks[0] if uplinks else None
             if not uplink:
@@ -262,6 +266,9 @@ class Engine:
             self.run(ufw_permission(uplink.name))
             self.run(["/usr/sbin/ip", "route", "add", uplink.prefix, "dev", uplink.name, "src", uplink.address, "table", TABLE])
             self.run(["/usr/sbin/ip", "route", "add", "default", "via", uplink.gateway, "dev", uplink.name, "table", TABLE, "metric", "100"])
+            if observe(self.run) != "ACTIVE":
+                self.last_error = "UFW changed during reconciliation; egress remains blocked"
+                return
             # Commit allow set last; until here traffic remains blocked.
             self.run(["/usr/sbin/nft", "-f", "-"], data=guard_update(uplink))
             self.active = uplink

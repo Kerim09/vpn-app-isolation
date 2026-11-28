@@ -2,16 +2,16 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import Future
 from dataclasses import asdict
 import hashlib
 import json
 import os
-import pwd
 from pathlib import Path
 import sys
 from typing import Any, Callable
 
-from PySide6.QtCore import QObject, QRunnable, QSettings, QThreadPool, QTimer, Qt, Signal, QLockFile
+from PySide6.QtCore import QProcess, QSettings, QTimer, Qt, QLockFile, Slot
 from PySide6.QtGui import QAction, QCloseEvent, QColor, QIcon, QPalette
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
@@ -19,30 +19,13 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
     QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QStackedWidget,
     QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget, QMenu)
 
+from .jobs import Jobs
 from .profiles import ProfileDialog
 from .. import __version__
 from ..common import CONFIG, IsolationError, load_config
 from ..daemon.diagnostics import anonymize
 from ..launchers.client import Client
 from ..launchers.desktop import Application, Overrides, discover
-
-
-class Signals(QObject):
-    done = Signal(object)
-    error = Signal(str)
-
-
-class Task(QRunnable):
-    def __init__(self, function: Callable[[], Any]):
-        super().__init__()
-        self.function = function
-        self.signals = Signals()
-
-    def run(self) -> None:
-        try:
-            self.signals.done.emit(self.function())
-        except Exception as exc:
-            self.signals.error.emit(str(exc))
 
 
 class Window(QMainWindow):
@@ -53,7 +36,6 @@ class Window(QMainWindow):
         self.client = Client()
         self.status: dict[str, Any] = {}
         self.available: list[Application] = []
-        self.polling = False
         self.previous_state = ''
         self.last_violations: set[str] = set()
         self.service_boot_loaded = False
@@ -77,7 +59,7 @@ class Window(QMainWindow):
         self._diagnostics()
         self.navigation.setCurrentRow(0)
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
-        menu = QMenu()
+        menu = QMenu(self)
         self._action(menu, self.t('Открыть главное окно', 'Open window'), self.open_window)
         self._action(menu, self.t('Изолированные приложения', 'Isolated applications'), lambda: self.open_page(1))
         self.launch_menu = menu.addMenu(self.t('Запустить приложение', 'Launch application'))
@@ -95,6 +77,22 @@ class Window(QMainWindow):
         self.timer.timeout.connect(self.refresh)
         self.timer.start()
         QTimer.singleShot(0, self.refresh)
+        self.jobs = Jobs()
+        self.callbacks: dict[Future[Any], tuple[Callable[[Any], Any], bool]] = {}
+        self.poll: Future[Any] | None = None
+        self.closing = False
+        self.results = QTimer(self)
+        self.results.setInterval(25)
+        self.results.timeout.connect(self.collect)
+        self.refresh_delay = QTimer(self)
+        self.refresh_delay.setSingleShot(True)
+        self.refresh_delay.timeout.connect(self.refresh)
+        self.offline = QProcess(self)
+        self.offline.setStandardOutputFile(QProcess.nullDevice())
+        self.offline.setStandardErrorFile(QProcess.nullDevice())
+        self.offline.finished.connect(self.offline_finished)
+        self.offline.errorOccurred.connect(self.offline_error)
+        QApplication.instance().aboutToQuit.connect(self.shutdown)
         self.work(discover, self.loaded_apps)
         self.apply_theme()
 
@@ -106,11 +104,52 @@ class Window(QMainWindow):
         action.triggered.connect(function)
         menu.addAction(action)
 
-    def work(self, function: Callable[[], Any], callback: Callable[[Any], Any], *, quiet: bool = False) -> None:
-        task = Task(function)
-        task.signals.done.connect(callback)
-        task.signals.error.connect(lambda message: None if quiet else self.error(message))
-        QThreadPool.globalInstance().start(task)
+    def work(self, function: Callable[[], Any], callback: Callable[[Any], Any], *,
+             quiet: bool = False) -> Future[Any] | None:
+        if self.closing:
+            return None
+        future = self.jobs.submit(function) if len(self.callbacks) < 5 else None
+        if future is None:
+            if not quiet:
+                self.statusBar().showMessage(self.t('Очередь занята', 'Background queue is busy'), 5000)
+            return None
+        self.callbacks[future] = (callback, quiet)
+        self.results.start()
+        return future
+
+    @Slot()
+    def collect(self) -> None:
+        self.results.stop()
+        try:
+            for future in tuple(self.callbacks):
+                if self.closing or not future.done():
+                    continue
+                callback, quiet = self.callbacks.pop(future)
+                if self.poll is future:
+                    self.poll = None
+                try:
+                    callback(future.result())
+                except Exception as exc:
+                    if not quiet:
+                        self.error(str(exc))
+        finally:
+            if self.callbacks and not self.closing:
+                self.results.start()
+
+    @Slot()
+    def shutdown(self) -> None:
+        if self.closing:
+            return
+        self.closing = True
+        for timer in (self.timer, self.results, self.refresh_delay):
+            timer.stop()
+        self.callbacks.clear()
+        self.poll = None
+        self.tray.hide()
+        if self.offline.state() != QProcess.ProcessState.NotRunning:
+            self.offline.kill()
+            self.offline.waitForFinished(500)
+        self.jobs.close()
 
     def page(self, title: str) -> tuple[QWidget, QVBoxLayout]:
         page = QWidget()
@@ -256,13 +295,10 @@ class Window(QMainWindow):
         layout.addWidget(self.details)
 
     def refresh(self) -> None:
-        if self.polling:
-            return
-        self.polling = True
-        self.work(self.client.status, self.received)
+        if self.poll is None:
+            self.poll = self.work(self.client.status, self.received, quiet=True)
 
     def received(self, status: dict[str, Any]) -> None:
-        self.polling = False
         self.status = status
         state = status.get('state','ERROR')
         if not self.service_boot_loaded and isinstance(status.get('service_autostart'),bool):
@@ -274,8 +310,15 @@ class Window(QMainWindow):
                   'UNCONFIGURED':self.t('Приложения не настроены','No apps enrolled')}
         checks = status.get('checks',{})
         uplink = status.get('uplink') or {}
-        values = {'state':states.get(state,state),'service':status.get('service','—'),
-            'ufw':str(checks.get('ufw','UNKNOWN')),'guard':str(checks.get('guard','UNKNOWN')),
+        ufw = status.get('ufw_state', 'UNKNOWN')
+        network_state = states.get(state, state)
+        if ufw == 'INACTIVE' and state == 'BLOCKED':
+            network_state = self.t('UFW выключен. Сетевой доступ изолированных приложений заблокирован для предотвращения утечек через VPN.',
+                                   'UFW is disabled. Isolated applications have no network access to prevent VPN leaks.')
+        self.cards['state'].setWordWrap(True)
+        values = {'state':network_state,'service':status.get('service','—'),
+             'ufw':{'ACTIVE': self.t('Включён', 'Active'), 'INACTIVE': self.t('Выключен', 'Inactive'),
+                   'UNAVAILABLE': self.t('Недоступен', 'Unavailable')}.get(ufw, self.t('Неизвестно', 'Unknown')),'guard':str(checks.get('guard','UNKNOWN')),
             'uplink':uplink.get('name','—'),'gateway':uplink.get('gateway','—'),
             'vpn':', '.join(status.get('vpn_or_unknown',[])) or '—','count':str(len(status.get('apps',{}))),
             'test':status.get('last_test','NOT RUN')}
@@ -291,8 +334,16 @@ class Window(QMainWindow):
             self.tray.showMessage('VPN App Isolation',self.t('Процесс вне сетевого пространства direct-only','Process outside the direct-only network namespace'),QSystemTrayIcon.MessageIcon.Critical)
         self.last_violations = violations
         self.previous_state = state
+        selected = self.table.currentItem()
+        selected_id = selected.data(Qt.ItemDataRole.UserRole) if selected is not None else None
+        menu_entries = {key: app['name'] for key, app in status.get('apps', {}).items()}
+        if getattr(self, '_menu_entries', None) != menu_entries:
+            self._menu_entries = menu_entries
+            self.launch_menu.clear()
+            for key, name in menu_entries.items():
+                action = self.launch_menu.addAction(name)
+                action.triggered.connect(lambda checked=False, identifier=key: self.launch_id(identifier))
         self.table.setRowCount(0)
-        self.launch_menu.clear()
         for identifier, app in status.get('apps',{}).items():
             row = self.table.rowCount()
             self.table.insertRow(row)
@@ -306,8 +357,8 @@ class Window(QMainWindow):
                 if column == 0:
                     item.setIcon(QIcon(app['icon']) if app['icon'].startswith('/') else QIcon.fromTheme(app['icon']))
                 self.table.setItem(row,column,item)
-            action = self.launch_menu.addAction(app['name'])
-            action.triggered.connect(lambda checked=False, key=identifier: self.launch_id(key))
+            if selected_id == identifier:
+                self.table.selectRow(row)
 
     def loaded_apps(self, apps: list[Application]) -> None:
         self.available = apps
@@ -347,11 +398,12 @@ class Window(QMainWindow):
         if not app.supported:
             self.error(app.reason)
             return
+        client = self.client
         def operation() -> Any:
-            self.client.call('Register', asdict(app))
+            client.call('Register', asdict(app))
             # Enrollment never replaces an existing launcher. Test a managed
             # process first, then enable the menu override as a separate action.
-            return self.client.status()
+            return client.status()
         self.work(operation, self.received)
 
     def manual_add(self) -> None:
@@ -366,8 +418,9 @@ class Window(QMainWindow):
         try:
             from ..launchers.desktop import require_verified_process
             identifier = self.selected()
+            client = self.client
             def operation() -> Any:
-                status = self.client.status()
+                status = client.status()
                 require_verified_process(status, identifier)
                 app = Application(**status['apps'][identifier])
                 Overrides().enable(app)
@@ -386,25 +439,29 @@ class Window(QMainWindow):
     def restart_selected(self) -> None:
         try:
             identifier = self.selected()
+            client = self.client
             def operation() -> Any:
                 from ..launchers.restart import terminate_for_restart
-                terminate_for_restart(self.client.status(),identifier)
-                return self.client.launch(identifier)
-            self.work(operation,lambda _:QTimer.singleShot(1000,self.refresh))
+                terminate_for_restart(client.status(),identifier)
+                return client.launch(identifier)
+            self.work(operation,lambda _:self.refresh_delay.start(1000))
         except Exception as exc:
             self.error(str(exc))
 
     def remove_selected(self) -> None:
         try:
             identifier = self.selected()
-            # Restore before daemon removal: errors leave the protected launcher intact.
-            Overrides().disable(identifier)
-            self.work(lambda: self.client.call('Remove',identifier), lambda _: self.refresh())
+            client = self.client
+
+            def remove() -> None:
+                client.call('Remove', identifier)
+                Overrides().disable(identifier)
+
+            self.work(remove, lambda _: self.refresh())
         except Exception as exc:
             self.error(str(exc))
 
     def launch_offline(self) -> None:
-        from ..offline import run
         from ..launchers.desktop import expand
         try:
             identifier = self.selected()
@@ -413,15 +470,29 @@ class Window(QMainWindow):
                 raise IsolationError(self.t('Тип запуска не поддерживается', 'Unsupported launch configuration'))
             command = [app['executable'], *expand(app['arguments'], [], name=app['name'],
                        icon=app['icon'], desktop=app['desktop'])]
-            home = Path(pwd.getpwuid(os.getuid()).pw_dir)
-            def operation() -> None:
-                result = run(home, identifier, command)
-                if result:
-                    raise IsolationError(self.t('Ошибка песочницы или команды', 'Sandbox or command failed') + f' ({result})')
-            self.work(operation, lambda _: self.statusBar().showMessage(
-                self.t('Автономная команда завершена', 'Offline command completed'), 6000))
+            if self.offline.state() != QProcess.ProcessState.NotRunning:
+                raise IsolationError(self.t('Автономная команда уже запущена', 'An offline command is already running'))
+            package_root = str(Path(__file__).resolve().parents[2])
+            self.offline.setStandardInputFile(QProcess.nullDevice())
+            self.offline.start(sys.executable, ['-I', '-c',
+                'import sys; sys.path.insert(0, sys.argv.pop(1)); from vpn_app_isolation.offline import main; main()',
+                package_root, identifier, *command])
         except Exception as exc:
             self.error(str(exc))
+
+    @Slot(int, QProcess.ExitStatus)
+    def offline_finished(self, code: int, status: QProcess.ExitStatus) -> None:
+        if self.closing:
+            return
+        if code or status != QProcess.ExitStatus.NormalExit:
+            self.error(self.t('Ошибка песочницы или команды', 'Sandbox or command failed') + f' ({code})')
+        else:
+            self.statusBar().showMessage(self.t('Автономная команда завершена', 'Offline command completed'), 6000)
+
+    @Slot(QProcess.ProcessError)
+    def offline_error(self, status: QProcess.ProcessError) -> None:
+        if not self.closing and status == QProcess.ProcessError.FailedToStart:
+            self.error(self.offline.errorString())
 
     def offline_file(self, exporting: bool) -> None:
         from ..file_exchange import transfer
@@ -451,11 +522,13 @@ class Window(QMainWindow):
             self.error(str(exc))
 
     def launch_id(self, identifier: str) -> None:
-        self.work(lambda: self.client.launch(identifier), lambda _: QTimer.singleShot(1000,self.refresh))
+        client = self.client
+        self.work(lambda: client.launch(identifier), lambda _: self.refresh_delay.start(1000))
 
     def diagnose(self) -> None:
         self.open_page(3)
-        self.work(lambda: str(self.client.call('Diagnostics')),
+        client = self.client
+        self.work(lambda: str(client.call('Diagnostics')),
             lambda value: self.details.setPlainText(json.dumps(json.loads(value),indent=2,ensure_ascii=False)))
 
     def journal(self) -> None:
@@ -482,13 +555,15 @@ class Window(QMainWindow):
 
     def save_service_autostart(self) -> None:
         enabled = self.service_boot.isChecked()
-        self.work(lambda: self.client.call('SetServiceAutostart',enabled),lambda _:self.refresh())
+        client = self.client
+        self.work(lambda: client.call('SetServiceAutostart',enabled),lambda _:self.refresh())
 
     def save_network(self) -> None:
         value = {'schema':1,'dns':[x.strip() for x in self.dns.text().split(',') if x.strip()],
                  'interfaces':[x.strip() for x in self.interfaces.text().split(',') if x.strip()],
                  'prefer':self.preference.currentData(),'log_level':self.loglevel.currentText()}
-        self.work(lambda: self.client.call('Configure',value), lambda _: self.refresh())
+        client = self.client
+        self.work(lambda: client.call('Configure',value), lambda _: self.refresh())
 
     def apply_theme(self) -> None:
         app = QApplication.instance()
@@ -509,7 +584,6 @@ class Window(QMainWindow):
             app.setPalette(palette)
 
     def error(self, message: str) -> None:
-        self.polling = False
         QMessageBox.warning(self,'VPN App Isolation',message)
 
     def about(self) -> None:
@@ -552,6 +626,8 @@ def main() -> None:
     lock.setStaleLockTime(0)
     socket_path = str(Path(runtime)/'vpn-app-isolation.sock')
     if not lock.tryLock(100):
+        if args.tray:
+            return
         socket = QLocalSocket()
         socket.connectToServer(socket_path)
         if socket.waitForConnected(500):
@@ -567,14 +643,20 @@ def main() -> None:
     window = Window(QSettings())
     def activate() -> None:
         connection = server.nextPendingConnection()
-        connection.close()
-        window.open_window()
+        if connection is not None:
+            connection.disconnectFromServer()
+            connection.deleteLater()
+            window.open_window()
     server.newConnection.connect(activate)
     if not args.tray:
         window.show()
     if args.smoke_test:
         QTimer.singleShot(1500,app.quit)
-    raise SystemExit(app.exec())
+    try:
+        code = app.exec()
+    finally:
+        window.shutdown()
+    raise SystemExit(code)
 
 
 if __name__ == '__main__':

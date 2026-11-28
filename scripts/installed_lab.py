@@ -49,7 +49,7 @@ def main():
     command(['nft','add','table','inet','foreign_fixture'])
     config=Path('/etc/vpn-app-isolation/config.json')
     previous=(ART/'previous-version').read_text().strip()
-    if previous not in {'0.1.1','0.1.2'}:
+    if previous not in {'0.1.1','0.1.2','0.2.0'}:
         raise ValueError('Unexpected upgrade baseline')
     old=ART/f'VPN-App-Isolation-{previous}-Linux-x86_64-installer.run'
     new=ART/f'VPN-App-Isolation-{version}-Linux-x86_64-installer.run'
@@ -114,7 +114,11 @@ def main():
         command(['systemctl','restart',service]);verdict('actual service restart: '+service,active(service))
         verdict('guard survives restart: '+service,command(['nft','list','set','inet','vai_guard','physical']).returncode==0)
     command(['ufw','--force','disable']);time.sleep(3)
-    verdict('installed daemon blocks with UFW inactive',json.loads(user_call('Status').stdout)['state']=='BLOCKED')
+    status = json.loads(user_call('Status').stdout)
+    verdict('installed daemon blocks with UFW inactive',status['state']=='BLOCKED' and status['ufw_state']=='INACTIVE')
+    time.sleep(4.5)
+    logs = command(['journalctl', '-u', 'vpn-app-isolation.service', '--since=-6 seconds', '--output=cat']).stdout
+    verdict('inactive UFW does not spam reconciliation tracebacks', 'Traceback' not in logs)
     command(['ufw','--force','enable'])
     command(['/usr/bin/python3','-I',str(ROOT/'scripts/diagnose.py'),'--output','/var/lib/vpn-app-isolation/diagnostics/ci-readonly.json'])
     diagnosis=Path('/var/lib/vpn-app-isolation/diagnostics/ci-readonly.json')
@@ -131,7 +135,7 @@ def main():
         for _ in range(40):
             if (runtime/'vpn-app-isolation.sock').exists(): break
             time.sleep(.1)
-        second=command(gui_command,False,5)
+        second=command(gui_command[:-1],False,5)
         if gui.poll() is not None or second.returncode!=0:
             gui_log.flush()
             print(Path('/report/gui.log').read_text(),second.stderr,flush=True)
@@ -139,6 +143,18 @@ def main():
     finally:
         gui.terminate();gui.wait(timeout=5);gui_log.close()
     verdict('GUI exit leaves service protection running',active('vpn-app-isolation'))
+    if previous == '0.2.0':
+        stress = command(['runuser','-u','vai-test','--','env','QT_QPA_PLATFORM=offscreen',
+                          'XDG_RUNTIME_DIR=/run/user/1000','/usr/bin/python3','-X','faulthandler',
+                          str(ROOT/'scripts/gui-stress-test.py'), '--source', '/usr/lib/vpn-app-isolation',
+                          '--vendor', '/usr/lib/vpn-app-isolation/vendor'], timeout=100)
+        print(stress.stdout, flush=True)
+        verdict('installed Python 3.14 Qt stress', '1000 refreshes, 100 close/reopen cycles' in stress.stdout)
+        report = command(['runuser','-u','vai-test','--','env','QT_QPA_PLATFORM=offscreen',
+                          'XDG_RUNTIME_DIR=/run/user/1000','/usr/bin/vai-diagnose','--gui'])
+        diagnosed = json.loads(report.stdout)
+        verdict('installed GUI diagnostics report Python 3.14 and bundled Qt',
+                diagnosed['python'].startswith('3.14.') and diagnosed['qt']['library_roots_consistent'])
     autostart=Path('/etc/xdg/autostart/io.github.Kerim09.VpnAppIsolation.desktop').read_text()
     verdict('installed XDG tray autostart entry','--tray' in autostart and 'Exec=' in autostart)
     refused=command(['/usr/bin/vpn-app-isolation','--smoke-test'],False,5)

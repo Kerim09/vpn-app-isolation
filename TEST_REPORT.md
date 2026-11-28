@@ -1,3 +1,10 @@
+# 0.2.1 stabilization evidence
+
+- PASS: 1000 synthetic status responses and 100 open/close cycles with Qt 6.10.2 offscreen and Python 3.14.4. RSS 80084 to peak 88768 KiB, threads 2 to 1 and descriptors 6 to 5 after exit. Queued work cancelled with a request in flight.
+- PASS: native source Wayland and XWayland probes, five assertions each including real KDE tray registration and close-to-tray.
+- UNCONFIRMED: original SIGSEGV and SIGABRT root causes. The supplied traces and removal of the old cross-thread Qt object lifecycle do not prove causality.
+- NOT RUN: 30-minute timed run, reboot/login, physical links, real VPN/Docker/LXC/Thunderbird coexistence and graphical MAX media or telemetry. Reproduction and upgrade commands are in docs/GUI_STABILITY.md and docs/INSTALL.md.
+
 # 0.2.0 working-tree evidence · 2026-11-28
 
 | Scope | Result |

@@ -70,9 +70,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        previous: ["0.1.1", "0.1.2"]
+        include:
+          - previous: "0.1.1"
+            os: ubuntu-24.04
+            suite: noble
+          - previous: "0.1.2"
+            os: ubuntu-24.04
+            suite: noble
+          - previous: "0.2.0"
+            os: ubuntu-26.04
+            suite: resolute
     needs: test-build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -101,7 +110,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y debootstrap systemd-container
-          sudo env GITHUB_ACTIONS=true ./scripts/lifecycle-vm.sh --ephemeral-ci
+          sudo env GITHUB_ACTIONS=true ./scripts/lifecycle-vm.sh --ephemeral-ci "${{ matrix.suite }}"
 
   offline-sandbox:
     runs-on: ubuntu-26.04

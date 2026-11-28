@@ -51,3 +51,7 @@ Next: execute mandatory VM matrix on actual Plasma/MAX/physical uplinks. Stable 
 ## 0.2.0 development
 
 See [stages 0–16 and acceptance criteria](docs/V0.2_REQUIREMENTS.md). The offline native-command pilot and policy editor precede integration with the installed privileged launch path. Next gate is real offline kernel acceptance followed by a pinned direct-network launch with LAN denial.
+
+## 0.2.1 stabilization
+
+Verify ownership and preservation through lifecycle CI, reproduce long-running GUI behavior with the installed vendor bundle, and proceed to the physical matrix only after checking the [UFW readiness plan](docs/UFW_SETUP.md). Real MAX media, system mediators, strict policy and telemetry remain on the 0.2 contract.

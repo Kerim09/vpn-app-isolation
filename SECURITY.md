@@ -62,3 +62,5 @@ Before allocating the fixed10.203.254.0/30, explicit remote10/8 or narrower priv
 Stop revocation also validates firewall ownership: current boot plus schema-2 table nonce, or exact legacy runtime and guard fingerprint. A reserved table/set name alone never authorizes modification. The independent shell fallback validates the protected fixed journal; when table ownership is unproven it may only sever the exact journaled namespace/veth identity. An unconfigured service leaves a foreign vai_guard table unchanged.
 
 See [system threat model](docs/THREAT_MODEL.md) and [permission boundaries](docs/PERMISSIONS.md) for 0.2 development. Historical kernel acceptance applies to the network baseline.
+
+The 0.2.1 GUI worker cannot change firewall policy outside the existing typed daemon calls. See [firewall coexistence boundaries](docs/FIREWALL_COMPATIBILITY.md).

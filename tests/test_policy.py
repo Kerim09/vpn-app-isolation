@@ -112,6 +112,29 @@ class PolicyTests(unittest.TestCase):
         self.assertTrue(any('unreachable' in x[0] for x in calls))
         self.assertTrue(any('allow' in x[0] for x in calls))
 
+    def test_ufw_disappearing_during_reconcile_keeps_guard_empty(self):
+        up = Uplink('eth0', 7, 'ethernet', '192.0.2.2', '192.0.2.0/24', '192.0.2.1', 100)
+        for readings in [('Status: inactive',), ('',), ('Status: active', 'Status: inactive')]:
+            with self.subTest(readings=readings):
+                observed = iter(readings)
+                updates = []
+
+                def execute(args, **kwargs):
+                    if args == ['/usr/sbin/ufw', 'status']:
+                        return next(observed)
+                    if args[0].endswith('sysctl'):
+                        return '1'
+                    if 'data' in kwargs:
+                        updates.append(kwargs['data'])
+                    return ''
+
+                engine = self.engine(execute)
+                with patch('vpn_app_isolation.networking.engine.discover', return_value=([up], [])):
+                    engine.reconcile({})
+                self.assertEqual(updates, [guard_update(None)])
+                self.assertIsNone(engine.active)
+
+
 class StrictSchemaTests(unittest.TestCase):
     def test_dns_rejects_wrong_json_types(self):
         for value in ['9.9.9.9', {'9.9.9.9':True}, [9], None]:

@@ -52,3 +52,7 @@
 ## 0.2.0 (unreleased)
 
 Experimental offline native launcher, portable profile templates, single-file private downloads exchange, Linux MAX package audit and version-specific acceptance contract. Strict messenger integration and real device acceptance are pending.
+
+## 0.2.1
+
+Bounded Python worker and main-thread Qt result delivery, deterministic callback shutdown, lower tray menu churn, explicit UFW observations and transition logging, and installed vai-diagnose. Adds Ubuntu 26.04 installed upgrade and stress acceptance. Original crash causes remain unconfirmed.

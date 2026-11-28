@@ -1,3 +1,7 @@
+# 0.2.1 stabilization
+
+Baseline is published v0.2.0 at 37f9545. The locally installed 0.2.0 GUI matched the baseline. Linux 7.0.0-44, Ubuntu 26.04.1, Python 3.14.4 and pinned Qt/PySide6/Shiboken6 6.10.2. The original crash causes remain UNCONFIRMED. Changes cover worker delivery, shutdown, tray, UFW observation, diagnostic CLI, regression harness and dual-distro upgrade CI. No host firewall or app enrollment changes. Next gate is exact-artifact CI, followed by the UFW coexistence plan and physical acceptance. See docs/GUI_STABILITY.md and TEST_REPORT.md.
+
 # Project status — 0.2.0 development · 2026-11-28
 
 Local development snapshot based on main b3e09b3, matching remote main at the start. Published baseline v0.1.2 points to 9e9f849. GitHub account Kerim09 and successful baseline run 46161086437 verified. The active sandbox mounts .git read-only. No new commit, hosted run or release for these changes.

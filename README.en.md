@@ -52,3 +52,5 @@ Source GUI: `PYTHONPATH=src .venv/bin/python -m vpn_app_isolation.gui.main`. The
 Read-only diagnostics: `python3 scripts/diagnose.py` saves a private 0600 report without network probes or service restarts. Only `--sanitized` output is suitable for publication. See [installation, acceptance and complete rollback commands](docs/ACCEPTANCE_UBUNTU.md) and [staged MAX handover/backup](docs/MIGRATION_MAX.md). Migration tooling never stops or edits legacy networking.
 
 61 unit/package tests,46 actual installed-system cases and5 native GUI cases each on KDE Wayland and XWayland passed. [Exact CI evidence](docs/ci-evidence-0.1.2.json), [GUI evidence](docs/gui-evidence-0.1.2.json). Explicit migration prepare uses Polkit to enroll the native entry hidden by an old user override; the old launcher stays intact until a verified ACTIVE process permits handover.
+
+See [GUI stability](docs/GUI_STABILITY.md), [diagnostics](docs/DIAGNOSTICS.md) and [UFW readiness](docs/UFW_SETUP.md) for the 0.2.1 stabilization work.

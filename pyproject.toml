@@ -14,6 +14,7 @@ authors = [{name = "Kerim09"}]
 vpn-app-isolation = "vpn_app_isolation.gui.main:main"
 vai-launch = "vpn_app_isolation.launchers.client:main"
 vai-file = "vpn_app_isolation.file_exchange:main"
+vai-diagnose = "vpn_app_isolation.diagnose:main"
 vai-offline = "vpn_app_isolation.offline:main"
 vai-daemon = "vpn_app_isolation.daemon.service:main"
 

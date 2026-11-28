@@ -25,3 +25,5 @@ Target Ubuntu 26.04 / 24.04, amd64, Plasma 6 Wayland plus X11. Versions 0.1.x ar
 - Native GUI probe is opt-in via scripts/gui-session-test.py as the desktop user, with private settings/runtime; no enrollment or launch. Compare icon-owner credentials as seen by the same real bus, because sandbox and bus PID namespaces may differ. Root/kernel/installed lifecycle scripts remain disposable-VM-only.
 
 For 0.2.x also read docs/V0.2_REQUIREMENTS.md, docs/THREAT_MODEL.md and docs/SANDBOX_ARCHITECTURE.md. Keep profile intent separate from runtime evidence and keep real MAX enrollment opt-in.
+
+For 0.2.1 preserve Qt main-thread ownership and test UFW transition handling independently of the systemd unit state.

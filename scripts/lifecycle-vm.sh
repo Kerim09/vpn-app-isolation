@@ -3,19 +3,21 @@
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 [[ "${1:-}" == --ephemeral-ci && "${GITHUB_ACTIONS:-}" == true && "$EUID" == 0 ]] || { echo 'BLOCKED: --ephemeral-ci on disposable GitHub VM only'; exit 2; }
+vai_suite=${2:-noble}
+[[ "$vai_suite" == noble || "$vai_suite" == resolute ]] || exit 2
 vai_source=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 vai_lab=$(mktemp -d /var/tmp/vai-lifecycle.XXXXXXXX)
 # Never use/remove a caller-specified rootfs. Namespace/container exit severs all
 # networking; this temporary tree contains no host configuration bind mounts.
 trap 'rm -rf -- "$vai_lab"' EXIT
 mkdir -m 0700 "$vai_lab/root" "$vai_lab/report"
-debootstrap --variant=minbase --include=systemd-sysv,dbus,ca-certificates noble "$vai_lab/root" https://archive.ubuntu.com/ubuntu > "$vai_lab/bootstrap.log" 2>&1 || { tail -20 "$vai_lab/bootstrap.log"; exit 1; }
+debootstrap --variant=minbase --include=systemd-sysv,dbus,ca-certificates "$vai_suite" "$vai_lab/root" https://archive.ubuntu.com/ubuntu > "$vai_lab/bootstrap.log" 2>&1 || { tail -20 "$vai_lab/bootstrap.log"; exit 1; }
 # The private host parent stays 0700, but the guest filesystem root must
 # be traversable by messagebus/polkitd and ordinary desktop users.
 chmod 0755 "$vai_lab/root"
 printf '#!/bin/sh\nexit 101\n' > "$vai_lab/root/usr/sbin/policy-rc.d"
 chmod 755 "$vai_lab/root/usr/sbin/policy-rc.d"
-printf 'deb https://archive.ubuntu.com/ubuntu noble main universe\ndeb https://archive.ubuntu.com/ubuntu noble-updates main universe\n' > "$vai_lab/root/etc/apt/sources.list"
+printf 'deb https://archive.ubuntu.com/ubuntu %s main universe\ndeb https://archive.ubuntu.com/ubuntu %s-updates main universe\n' "$vai_suite" "$vai_suite" > "$vai_lab/root/etc/apt/sources.list"
 mapfile -t vai_gui_dependencies < "$vai_source/packaging/gui-dependencies.txt"
 for vai_dependency in "${vai_gui_dependencies[@]}"; do
     [[ "$vai_dependency" =~ ^[a-z0-9][a-z0-9+.-]*$ ]] || exit 1
