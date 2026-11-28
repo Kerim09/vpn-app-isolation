@@ -1,0 +1,21 @@
+# Never publish local evidence or credentials
+.local/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.deb
+*.run
+*.tar.gz
+*.log
+*.pcap*
+*.key
+*.pem
+*.ovpn
+.env*
+coverage.xml
+.coverage
