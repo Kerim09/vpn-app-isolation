@@ -5,6 +5,12 @@
 - UNCONFIRMED: original SIGSEGV and SIGABRT root causes. The supplied traces and removal of the old cross-thread Qt object lifecycle do not prove causality.
 - NOT RUN: 30-minute timed run, reboot/login, physical links, real VPN/Docker/LXC/Thunderbird coexistence and graphical MAX media or telemetry. Reproduction and upgrade commands are in docs/GUI_STABILITY.md and docs/INSTALL.md.
 
+- PASS: 74 tests with no skips against the exact CI package, installer check and dry-run, all three published asset names, sizes, download hashes and release tag identity. [Release asset evidence](docs/release-evidence-0.2.1.json)
+- PASS: all seven [CI jobs](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46182716825) on 1710c40, including real synthetic kernel testing, Ubuntu 26.04 offline sandbox, clean installed Ubuntu 26.04 userspace with Python 3.14 stress and diagnostics, and upgrades/rollback from 0.1.1, 0.1.2 and 0.2.0 on Ubuntu 24.04.
+- FAIL then corrected: clean resolute lacked the policykit-1 transitional package. Current artifacts depend on polkitd. Original v0.2.0 rollback still requires its original dependency.
+- PASS: final local 1000/100 stress with installed vendor Qt and nested event-loop delivery check. Reproduction on v0.2.0 also completed 1000 refreshes offscreen and did not reproduce the original signal failures.
+- PASS: Native diagnostic mappings on Python 3.14.4 found 13 bundled Qt/Shiboken paths before initialization and 16 after Wayland/XWayland setup, with no external Qt mappings. Local coredump records confirmed both original signals.
+
 # 0.2.0 working-tree evidence · 2026-11-28
 
 | Scope | Result |
