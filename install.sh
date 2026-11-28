@@ -27,7 +27,7 @@ echo 'Networking remains unconfigured until explicit app enrollment. IPv4 forwar
 vai_deb="$vai_root/vpn-app-isolation_${vai_version}_amd64.deb"
 if [[ ! -f "$vai_deb" ]]; then vai_deb="$vai_root/dist/vpn-app-isolation_${vai_version}_amd64.deb"; fi
 vai_missing=0
-vai_dependencies=(python3-dbus python3-gi iproute2 nftables ufw network-manager policykit-1 desktop-file-utils)
+vai_dependencies=(python3-dbus python3-gi iproute2 nftables ufw network-manager polkitd desktop-file-utils)
 if [[ -f "$vai_deb" ]]; then
     if ! vai_dependency_metadata=$(dpkg-deb --field "$vai_deb" Depends) || [[ -z "$vai_dependency_metadata" ]]; then
         echo 'Invalid package dependency metadata' >&2; exit 1

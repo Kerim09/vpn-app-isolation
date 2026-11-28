@@ -86,3 +86,5 @@ For complete owned conffile removal use `sudo ./uninstall.sh --purge` after norm
 ### v0.2.0 → v0.2.1
 
 On a disposable VM, verify SHA256SUMS and run the new self-extractor with --check and --dry-run before installing. Close enrolled apps and exit the tray GUI manually. Run the verified installer as root, start the GUI as the desktop user and review vai-diagnose plus systemctl status vpn-app-isolation.service. Use the project backup printed by the installer for update.sh --rollback. Existing profiles and storage remain user-owned. Snapshots are preferred when testing upgrades across different network state schemas.
+
+Fresh Ubuntu 26.04 uses polkitd. Rollback to 0.2.0 requires its original dependencies, including the retired policykit-1 package. On a clean Ubuntu 26.04 test system use the pre-upgrade VM snapshot for rollback testing.

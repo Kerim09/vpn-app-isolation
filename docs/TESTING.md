@@ -133,4 +133,4 @@ Run the ordinary test suite against the rebuilt DEB. For the separate strict MAX
 
 ## 0.2.1 stability
 
-Run `scripts/gui-stress-test.py` against the bundled Qt on both distro versions. See [GUI stability](GUI_STABILITY.md) for the long profile, native tray, and recorded outcome. Installed lifecycle now adds a resolute userspace guest on the Ubuntu 26.04 runner, using the verified 0.2.0 installer for upgrade and rollback. Actual native KDE autostart on fresh login and the physical VPN/container matrix remain separate work.
+Run `scripts/gui-stress-test.py` against the bundled Qt on both distro versions. See [GUI stability](GUI_STABILITY.md) for the long profile, native tray, and recorded outcome. Installed lifecycle adds clean resolute userspace on an Ubuntu 26.04 runner. Upgrade and rollback using the original 0.2.0 installer run on Ubuntu 24.04 because the old package requires the retired policykit-1 transitional package. Actual native KDE autostart on fresh login and the physical VPN/container matrix remain separate work.

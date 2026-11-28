@@ -80,7 +80,7 @@ def build(out: Path) -> Path:
 Version: {VERSION}
 Architecture: amd64
 Maintainer: Kerim09 <128030854+Kerim09@users.noreply.github.com>
-Depends: python3 (>= 3.12), python3-dbus, python3-gi, iproute2, nftables, ufw, network-manager, policykit-1, systemd, util-linux, desktop-file-utils, {", ".join(GUI_DEPENDENCIES)}
+Depends: python3 (>= 3.12), python3-dbus, python3-gi, iproute2, nftables, ufw, network-manager, polkitd, systemd, util-linux, desktop-file-utils, {", ".join(GUI_DEPENDENCIES)}
 Suggests: bubblewrap, libseccomp2
 Section: net
 Priority: optional

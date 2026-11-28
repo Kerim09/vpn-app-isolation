@@ -78,6 +78,9 @@ jobs:
             os: ubuntu-24.04
             suite: noble
           - previous: "0.2.0"
+            os: ubuntu-24.04
+            suite: noble
+          - previous: "clean"
             os: ubuntu-26.04
             suite: resolute
     needs: test-build
@@ -96,6 +99,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PREVIOUS: ${{ matrix.previous }}
         run: |
+          if [[ "$PREVIOUS" == clean ]]; then
+            echo clean > .local/lifecycle-artifacts/previous-version
+            exit 0
+          fi
           gh release download "v$PREVIOUS" --repo Kerim09/vpn-app-isolation --pattern "VPN-App-Isolation-$PREVIOUS-Linux-x86_64-installer.run" --dir .local/lifecycle-artifacts
           python3 - <<'PYVERIFY'
           import hashlib,json,os

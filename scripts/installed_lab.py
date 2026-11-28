@@ -49,18 +49,23 @@ def main():
     command(['nft','add','table','inet','foreign_fixture'])
     config=Path('/etc/vpn-app-isolation/config.json')
     previous=(ART/'previous-version').read_text().strip()
-    if previous not in {'0.1.1','0.1.2','0.2.0'}:
+    if previous not in {'0.1.1','0.1.2','0.2.0','clean'}:
         raise ValueError('Unexpected upgrade baseline')
     old=ART/f'VPN-App-Isolation-{previous}-Linux-x86_64-installer.run'
     new=ART/f'VPN-App-Isolation-{version}-Linux-x86_64-installer.run'
-    command(['/bin/bash',str(old)],timeout=120)
-    verdict('actual previous-version installer and running service',active('vpn-app-isolation'))
-    value=json.loads(config.read_text());value['log_level']='WARNING';config.write_text(json.dumps(value))
-    # Seed a genuine legacy ready runtime before upgrading; no discovery mock.
-    command(['/usr/bin/python3','-I','-c','import sys;sys.path.insert(0,"/usr/lib/vpn-app-isolation");from vpn_app_isolation.networking.engine import Engine;from vpn_app_isolation.common import load_config;Engine().ensure(load_config())'])
-    old_inode=Path('/run/netns/vai-direct').stat().st_ino
-    command(['/bin/bash',str(new)],timeout=120)
-    verdict('actual upgrade preserves settings and legacy runtime',active('vpn-app-isolation') and json.loads(config.read_text())['log_level']=='WARNING')
+    clean = previous == 'clean'
+    command(['/bin/bash', str(new if clean else old)], timeout=120)
+    verdict('actual installer and running service', active('vpn-app-isolation'))
+    value = json.loads(config.read_text())
+    value['log_level'] = 'WARNING'
+    config.write_text(json.dumps(value))
+    old_inode = None
+    if not clean:
+        # Seed a genuine ready runtime before upgrading; no discovery mock.
+        command(['/usr/bin/python3','-I','-c','import sys;sys.path.insert(0,"/usr/lib/vpn-app-isolation");from vpn_app_isolation.networking.engine import Engine;from vpn_app_isolation.common import load_config;Engine().ensure(load_config())'])
+        old_inode = Path('/run/netns/vai-direct').stat().st_ino
+        command(['/bin/bash',str(new)],timeout=120)
+        verdict('actual upgrade preserves settings',active('vpn-app-isolation') and json.loads(config.read_text())['log_level']=='WARNING')
     registry=Path('/var/lib/vpn-app-isolation/applications.json')
     denied=user_call('Register','{}')
     verdict('live Polkit denies inactive unprivileged enrollment',denied.returncode!=0 and 'authorization denied' in denied.stderr)
@@ -74,7 +79,10 @@ def main():
     verdict('actual D-Bus authorized enrollment',enrolled.returncode==0)
     status=user_call('Status')
     health=json.loads(status.stdout)
-    verdict('service reuses exact legacy namespace offline',health['state']=='BLOCKED' and Path('/run/netns/vai-direct').stat().st_ino==old_inode)
+    inode = Path('/run/netns/vai-direct').stat().st_ino
+    verdict('service verifies namespace with no physical uplink', health['state']=='BLOCKED'
+            and (old_inode is None or inode == old_inode))
+    old_inode = inode
     other=user_call('Register',json.dumps(app),'vai-other')
     verdict('actual authorized other UID rejected by daemon',other.returncode!=0 and 'one enrolled user' in other.stderr)
     launched=user_call('Launch',json.dumps({'id':app['id'],'files':[],'session':{}}))
@@ -143,7 +151,7 @@ def main():
     finally:
         gui.terminate();gui.wait(timeout=5);gui_log.close()
     verdict('GUI exit leaves service protection running',active('vpn-app-isolation'))
-    if previous == '0.2.0':
+    if clean:
         stress = command(['runuser','-u','vai-test','--','env','QT_QPA_PLATFORM=offscreen',
                           'XDG_RUNTIME_DIR=/run/user/1000','/usr/bin/python3','-X','faulthandler',
                           str(ROOT/'scripts/gui-stress-test.py'), '--source', '/usr/lib/vpn-app-isolation',
@@ -166,11 +174,12 @@ def main():
     command(['/bin/bash',str(new)],timeout=120)
     verdict('actual reinstall preserves enrollment and settings',active('vpn-app-isolation') and json.loads(registry.read_text())['uid']==1000 and json.loads(config.read_text())['log_level']=='WARNING')
     backups=Path('/var/lib/vpn-app-isolation/backups')
-    old_hash=next(a['sha256'] for a in json.loads((ROOT/f'docs/release-evidence-{previous}.json').read_text())['assets'] if a['name'].endswith('.deb'))
-    rollback=next(p for p in backups.iterdir() if (p/'rollback.deb').exists() and hashlib.sha256((p/'rollback.deb').read_bytes()).hexdigest()==old_hash)
-    command(['/bin/bash',str(ROOT/'update.sh'),'--rollback',str(rollback)],timeout=120)
-    verdict('actual rollback installs previous package',command(['dpkg-query','-W','-f=${Version}','vpn-app-isolation']).stdout==previous and active('vpn-app-isolation'))
-    command(['/bin/bash',str(new)],timeout=120)
+    if not clean:
+        old_hash=next(a['sha256'] for a in json.loads((ROOT/f'docs/release-evidence-{previous}.json').read_text())['assets'] if a['name'].endswith('.deb'))
+        rollback=next(p for p in backups.iterdir() if (p/'rollback.deb').exists() and hashlib.sha256((p/'rollback.deb').read_bytes()).hexdigest()==old_hash)
+        command(['/bin/bash',str(ROOT/'update.sh'),'--rollback',str(rollback)],timeout=120)
+        verdict('actual rollback installs previous package',command(['dpkg-query','-W','-f=${Version}','vpn-app-isolation']).stdout==previous and active('vpn-app-isolation'))
+        command(['/bin/bash',str(new)],timeout=120)
     command(['/bin/bash',str(ROOT/'uninstall.sh'),'--purge'],timeout=120)
     verdict('actual uninstall removes owned runtime',not Path('/run/netns/vai-direct').exists() and not Path('/usr/bin/vai-daemon').exists())
     verdict('purge removes owned global autostart dispatcher and config',not Path('/etc/xdg/autostart/io.github.Kerim09.VpnAppIsolation.desktop').exists() and not Path('/etc/NetworkManager/dispatcher.d/90-vpn-app-isolation').exists() and not config.exists())
