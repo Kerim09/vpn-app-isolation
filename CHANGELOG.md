@@ -6,7 +6,7 @@
 - Pin the trusted namespace inode in the privileged child; reject namespace rebinding before application execution.
 - Revoke egress when the final launch verification fails; keep offline launches only for completely verified, closed environments.
 - Centralize version metadata and verify that current-version DEB contents match current source.
-- Add fault-injection, ownership and child-pin tests plus private-kernel regression cases. New hosted results pending.
+- Add fault-injection, ownership and child-pin tests plus private-kernel regression cases; hosted kernel job PASS. Fix Python 3.12 test context-manager nesting using ExitStack; full CI recheck pending.
 
 ## 0.1.0 — 2026-11-28 (experimental prerelease)
 - Read-only host audit and persistent specification/context.

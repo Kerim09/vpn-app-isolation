@@ -20,13 +20,13 @@ Changed components: networking/identity.py, networking/engine.py, daemon/{diagno
 
 ## Verification and known limits
 
-37 local tests PASS after current build; 33 Python files plus shell/XML/desktop checks PASS; offscreen GUI PASS; install --check/--dry-run PASS; current DEB/.run and Python wheel 0.1.1 build PASS. All privileged/kernel observations in new unit tests are explicitly mocked. Expanded real-kernel tests NOT RUN until CI completes. No root commands or network/launcher modifications on the working host.
+37 local tests PASS after current build; 33 Python files plus shell/XML/desktop checks PASS; offscreen GUI PASS; install --check/--dry-run PASS; current DEB/.run and Python wheel 0.1.1 build PASS. All privileged/kernel observations in new unit tests are explicitly mocked. Run 46122953589 at 69a05b9: expanded real-kernel job PASS; test/build FAIL on Python 3.12 context-manager nesting in the API test. Changed the test to ExitStack; recheck pending. No root commands or network/launcher modifications on the working host.
 
 Remaining P0: actual system matrix and interrupted-creation recovery. Also incomplete: customized XDG restoration, detached process completeness, full install/update/rollback/remove acceptance, verified Flatpak/Snap/AppImage backends, multi-user/per-app namespaces and mandatory manual-launch enforcement. IPC/compositor/router-VPN boundaries remain documented in SECURITY.md.
 
 ## Git/GitHub and next concrete step
 
-Repository https://github.com/Kerim09/vpn-app-isolation, main. Last CI-verified baseline **8e8cf0b**; current security milestone local checks PASS, commit/push and hosted recheck next. Do not overwrite v0.1.0. Publish corrected v0.1.1 only as prerelease after checks, with its own artifacts and evidence.
+Repository https://github.com/Kerim09/vpn-app-isolation, main. Last fully CI-verified baseline **8e8cf0b**; security milestone **69a05b9** has a passing kernel job and a test-harness compatibility failure corrected in the next commit. Do not overwrite v0.1.0. Publish corrected v0.1.1 only as prerelease after checks, with its own artifacts and evidence.
 
 Next: push checked security milestone, inspect expanded CI and fix failures. Then extend missing IPv6, resolver and established-flow transition checks in the independent lab while actual hardware/MAX validation remains blocked. Preserve all existing isolation until mandatory acceptance.
 

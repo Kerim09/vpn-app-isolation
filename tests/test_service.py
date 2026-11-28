@@ -1,6 +1,7 @@
 """In-process bus API tests with all authorization/network/launch effects mocked.
 No bus messages, root operations or host networking changes occur.
 """
+from contextlib import ExitStack
 from dataclasses import asdict
 from pathlib import Path
 import tempfile
@@ -36,13 +37,14 @@ class ServiceTests(unittest.TestCase):
         fake_engine.marker.read_text.return_value = '{"namespace_inode":99}'
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
-            with (patch.object(service,'STATE',root),
+            mocked_launch = Mock(return_value=SimpleNamespace(pid=12345))
+            contexts = (patch.object(service,'STATE',root),
                   patch.object(service,'load_config',return_value=config),
                   patch.object(service,'Engine',return_value=fake_engine),
                   patch.object(service,'discover',return_value=([],[])),
                   patch.object(service,'inspect',side_effect=lambda *x: {'state':'BLOCKED','checks':{},'processes':[]}),
                   patch.object(service,'run',return_value='enabled'),
-                  patch.object(service,'launch',return_value=SimpleNamespace(pid=12345)) as mocked_launch,
+                  patch.object(service,'launch',new=mocked_launch),
                   patch('vpn_app_isolation.daemon.launch.pwd.getpwuid',return_value=SimpleNamespace(pw_dir=name,pw_gid=1000,pw_name='test')),
                   patch.object(service.os,'geteuid',return_value=0),
                   patch.object(service.os,'umask'),
@@ -52,7 +54,10 @@ class ServiceTests(unittest.TestCase):
                   patch.object(dbus.service.Object,'__init__',capture),
                   patch.object(GLib,'MainLoop',return_value=Mock()),
                   patch.object(GLib,'unix_signal_add'),
-                  patch.object(GLib,'timeout_add_seconds')):
+                  patch.object(GLib,'timeout_add_seconds'))
+            with ExitStack() as stack:
+                for context in contexts:
+                    stack.enter_context(context)
                 service.main()
                 self.assertEqual(len(exported),1)
                 api = exported[0]

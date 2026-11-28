@@ -5,7 +5,8 @@
 - **PASS:** 37 local tests after building the current-version DEB/.run. New negative cases cover final route probe failure, incomplete marker, wrong boot, replaced namespace/veth, failed offline identity observation, privileged child inode pin, D-Bus refusal/revocation and current-version artifact metadata/source bytes.
 - **FAIL reproduced before fix:** five of the first six new diagnostic tests returned ACTIVE on failed route query or unverified ownership. The corrected tests pass; this is fault injection, not evidence of a host packet leak.
 - **PASS:** Python/shell/XML/desktop checks (33 Python files), offscreen GUI 0.1.1, installer --check/--dry-run, DEB build and unprivileged Python wheel metadata build 0.1.1.
-- **NOT RUN:** expanded hosted-kernel cases for the corrected inspector, failed route observation, real namespace rebinding and child refusal. CI will run after checked push.
+- **PASS:** expanded hosted-kernel job in run 46122953589 (69a05b9), including actual namespace rebinding and child refusal.
+- **FAIL:** same run stopped before package build because Python 3.12 rejected too many statically nested context managers in the expanded mocked API test. Python 3.14 local tests passed. Replaced the test patch nest with ExitStack; hosted recheck pending. This is a test compatibility failure, not a passing package job.
 - **BLOCKED/NOT RUN:** working-host root/network/MAX/physical/Plasma and live package lifecycle acceptance. No working network or existing MAX isolation modified.
 
 The earlier 0.1.0 evidence below is historical and does not certify this new patch. Current artifact tests intentionally ignore old 0.1.0 binaries.
