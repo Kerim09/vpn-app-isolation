@@ -43,6 +43,22 @@ class RecoverySafetyTests(unittest.TestCase):
             Engine(Path(directory),execute).quarantine()
         self.assertEqual(len(calls),1)
 
+    def test_block_never_flushes_foreign_firewall_with_missing_or_different_ownership(self):
+        calls=[]
+        def execute(command,**kwargs):
+            calls.append(command)
+            if command==['/usr/sbin/nft','-j','list','table','inet','vai_guard']:
+                return json.dumps({'nftables':[{'table':{'family':'inet','name':'vai_guard','comment':'foreign-fixture'}}]})
+            if command==['/usr/sbin/ip','-j','-d','link','show']:
+                return '[]'
+            self.fail('Unexpected firewall/network mutation: '+repr(command))
+        with tempfile.TemporaryDirectory() as directory:
+            engine=Engine(Path(directory),execute)
+            for record in [None,{'schema':2,'token':'a'*32,'boot':Path('/proc/sys/kernel/random/boot_id').read_text().strip()}]:
+                if record is not None:engine.marker.write_text(json.dumps(record))
+                with self.assertRaises(IsolationError):engine.block()
+        self.assertFalse(any('-f' in c or 'flush' in c for c in calls))
+
     def test_lock_released_when_creation_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             engine=Engine(Path(directory),lambda *a,**k:'[]')

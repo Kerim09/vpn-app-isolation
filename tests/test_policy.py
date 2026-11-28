@@ -12,9 +12,17 @@ from vpn_app_isolation.networking.engine import Engine
 
 class PolicyTests(unittest.TestCase):
     def engine(self, execute):
+        from vpn_app_isolation.daemon.diagnostics import guard_fingerprint
         temporary=tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        return Engine(Path(temporary.name),execute)
+        guard={'nftables':[{'table':{'family':'inet','name':'vai_guard','comment':'vpn-app-isolation:'+'a'*32}}]}
+        def observed(command,**kwargs):
+            if command==['/usr/sbin/nft','-j','list','table','inet','vai_guard']:
+                return json.dumps(guard)  # Explicit ownership observation fixture.
+            return execute(command,**kwargs)
+        engine=Engine(Path(temporary.name),observed)
+        engine.marker.write_text(json.dumps({'schema':2,'phase':'ready','token':'a'*32,'boot':Path('/proc/sys/kernel/random/boot_id').read_text().strip(),'ufw':[],'guard_fingerprint':guard_fingerprint(guard)}))
+        return engine
 
     def test_rejects_untrusted_interface_injection(self):
         for value in ['x; reboot', '../wg', '-eth', 'eth\n0', 'a'*16, '']:
@@ -97,8 +105,7 @@ class PolicyTests(unittest.TestCase):
                 return 'Status: active'
             return ''
         with tempfile.TemporaryDirectory() as name:
-            engine = Engine(Path(name), execute)
-            engine.marker.write_text(json.dumps({'ufw': []}))
+            engine = self.engine(execute)
             with patch('vpn_app_isolation.networking.engine.discover', return_value=([up], [])):
                 engine.reconcile({})
         self.assertEqual(calls[-1][1]['data'], guard_update(up))

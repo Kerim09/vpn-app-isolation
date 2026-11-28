@@ -67,14 +67,23 @@ class Engine:
     def block(self) -> None:
         self.active = None
         try:
+            if not self.marker.exists():
+                raise IsolationError("No ownership journal; refusing firewall mutation")
+            record = json.loads(self.marker.read_text())
+            actual = json.loads(self.run(["/usr/sbin/nft", "-j", "list", "table", "inet", NFT_TABLE]))
+            from ..daemon.diagnostics import guard_fingerprint
+            if record.get("schema") == 2:
+                table = next((x["table"] for x in actual["nftables"] if "table" in x), {})
+                if (record.get("boot") != Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+                    or table.get("comment") != owner(record)):
+                    raise IsolationError("Guard ownership differs; refusing firewall mutation")
+            else:
+                require_identity(record, self.run)
+                if not record.get("guard_fingerprint"):
+                    raise IsolationError("Legacy guard ownership is unproven; owned veth quarantined")
+            if record.get("guard_fingerprint") and guard_fingerprint(actual) != record["guard_fingerprint"]:
+                raise IsolationError("Guard structure changed; owned veth quarantined")
             self.run(["/usr/sbin/nft", "-f", "-"], data=guard_update(None))
-            if self.marker.exists():
-                record = json.loads(self.marker.read_text())
-                if record.get("guard_fingerprint"):
-                    from ..daemon.diagnostics import guard_fingerprint
-                    actual = json.loads(self.run(["/usr/sbin/nft", "-j", "list", "table", "inet", NFT_TABLE]))
-                    if guard_fingerprint(actual) != record["guard_fingerprint"]:
-                        raise IsolationError("Guard structure changed; owned veth quarantined")
         except Exception:
             self.quarantine()
             raise

@@ -50,3 +50,5 @@ sudo ./scripts/vm-kernel-test.sh --disposable-vm
 Exact safe real-Ubuntu install/acceptance/rollback commands: docs/ACCEPTANCE_UBUNTU.md. Migration/backup and explicit prepare authorization: docs/MIGRATION_MAX.md. Never replace working MAX isolation before the target matrix.
 
 Final safety review:59 local post-build tests PASS/no skips after nonblocking descriptor inspection (actual FIFO replacement negative) and private aggregate allocation refusal. New actual-kernel case verifies explicit remote10/8 refusal leaves main routes unchanged. This last hosted recheck is pending; earlier57/154/46 baseline remains recorded separately. No further feature work is planned before prerelease publication.
+
+Final additional audit fix: stop/revoke now proves firewall ownership before flushing the allow-set; unconfigured/foreign reserved tables are preserved. Exact legacy link identity provides a broken-helper fallback. Unit negative and actual-kernel foreign-table preservation cases added. Last prior CI01d9d22 run46158787093 passed all three jobs; this ownership refinement is pending rebuild/recheck.

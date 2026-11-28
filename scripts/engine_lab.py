@@ -31,6 +31,7 @@ def main() -> None:
     from vpn_app_isolation.networking.engine import Engine
     run(['/usr/bin/mount','--make-rprivate','/'])
     run(['/usr/bin/mount','-t','tmpfs','-o','mode=0755','tmpfs','/run'])
+    run(['/usr/bin/mount','-t','tmpfs','-o','mode=0755','tmpfs','/var/lib'])
     run(['/usr/sbin/ip','link','set','lo','up'])
     run(['/usr/sbin/sysctl','-qw','net.ipv4.ip_forward=1'])
     run(['/usr/sbin/ip','netns','add','engine-wan'])
@@ -78,7 +79,7 @@ while True:
                 before = run(['/usr/sbin/ip','-j','route','show','default','table','main'])
                 host_v6 = run(['/usr/sbin/sysctl','-n','net.ipv6.conf.all.disable_ipv6'])
                 with patch('vpn_app_isolation.networking.engine.discover',return_value=([up],[])):
-                    engine = Engine(base/'state',namespace_root=base/'netns-config')
+                    engine = Engine(Path('/var/lib/vpn-app-isolation'),namespace_root=base/'netns-config')
                     engine.ensure(config)
                     record = json.loads(engine.marker.read_text())
                     verdict('fresh ensure records exact ready ownership',record['phase']=='ready' and record['namespace_inode']==Path('/run/netns/'+NS).stat().st_ino)
@@ -107,7 +108,7 @@ while True:
                     verdict('IPv6 disabled only inside app namespace',v6=='1' and host_v6==run(['/usr/sbin/sysctl','-n','net.ipv6.conf.all.disable_ipv6']))
                     engine.block()
                     verdict('stop revocation blocks existing runtime',inspect(engine,0)['state']=='BLOCKED' and not packet())
-                    restarted = Engine(base/'state',namespace_root=base/'netns-config')
+                    restarted = Engine(Path('/var/lib/vpn-app-isolation'),namespace_root=base/'netns-config')
                     restarted.ensure(config);restarted.reconcile(config)
                     verdict('restart reuses exact namespace safely',inspect(restarted,0)['state']=='ACTIVE' and Path('/run/netns/'+NS).stat().st_ino==record['namespace_inode'] and packet())
                     run(['/usr/sbin/ufw','--force','disable'])
@@ -151,6 +152,16 @@ while True:
                         verdict('remote private aggregate refuses subnet allocation without changing main routes',rejected and not restarted.marker.exists() and not Path('/run/netns/'+NS).exists() and routes_before==run(['/usr/sbin/ip','-j','route','show','table','main']))
                     finally:
                         run(['/usr/sbin/ip','route','delete','10.0.0.0/8','via','192.0.2.1','dev','engine-eth'])
+                    run(['/usr/sbin/nft','-f','-'],data='create table inet vai_guard { comment "foreign-fixture"; }\nadd set inet vai_guard physical { type iface_index; elements = { 1 }; }\n')
+                    try:
+                        foreign=run(['/usr/sbin/nft','-j','list','table','inet','vai_guard'])
+                        rejected=False
+                        try:restarted.block()
+                        except IsolationError:rejected=True
+                        run(['/bin/sh',str(root/'systemd/block.sh')])
+                        verdict('unconfigured engine and stop hook preserve foreign reserved firewall',rejected and foreign==run(['/usr/sbin/nft','-j','list','table','inet','vai_guard']))
+                    finally:
+                        run(['/usr/sbin/nft','delete','table','inet','vai_guard'])
             finally:
                 run(['/usr/bin/umount','/etc/default/ufw'])
                 run(['/usr/bin/umount','/etc/ufw'])

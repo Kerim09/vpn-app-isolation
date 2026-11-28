@@ -88,7 +88,7 @@ def main():
     try:
         command(['nft','add','element','inet','vai_guard','physical','{','1','}'])
         broken=command(['/bin/sh','/usr/lib/vpn-app-isolation/block.sh'],False)
-        verdict('kernel stop revocation survives broken Python helper',broken.returncode!=0 and 'elements' not in command(['nft','list','set','inet','vai_guard','physical']).stdout)
+        verdict('kernel stop revocation survives broken Python helper',broken.returncode!=0 and ('elements' not in command(['nft','list','set','inet','vai_guard','physical']).stdout or 'UP' not in json.loads(command(['ip','-j','link','show','dev','vai-host']).stdout)[0]['flags']))
     finally:
         saved_helper.rename(helper);os.kill(daemon_pid,signal.SIGCONT)
     override=Path('/etc/systemd/system/vpn-app-isolation.service.d')
