@@ -126,7 +126,9 @@ while True:
                     except IsolationError:
                         rejected = True
                     verdict('restart rejects changed ownership before connectivity',rejected and inspect(restarted,0)['state']=='ERROR' and not packet())
-                    atomic_json(restarted.marker,{**record,'phase':'creating'})
+                    latest=json.loads(restarted.marker.read_text())
+                    atomic_json(restarted.marker,{**latest,**record,'ufw':['engine-eth'],'phase':'creating'})
+                    print('OWNERSHIP DEBUG',run(['/usr/sbin/ip','-j','-d','link','show','dev','vai-host']),flush=True)
                     rejected = False
                     try:
                         restarted.ensure(config)

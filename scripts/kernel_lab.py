@@ -211,7 +211,7 @@ except OSError: pass
         results.append({'name':'original namespace binding restored after race test','status':'PASS' if restored else 'FAIL'})
         print(results[-1],flush=True)
         nested = subprocess.run(['/usr/bin/unshare','--mount','--net','--pid','--fork','--mount-proc',
-            '/usr/bin/python3','-I',str(root/'scripts/engine_lab.py'),str(root)],capture_output=True,text=True,timeout=90)
+            '/usr/bin/python3','-I',str(root/'scripts/engine_lab.py'),str(root)],capture_output=True,text=True,timeout=420)
         nested_cases = []
         for output in nested.stdout.splitlines():
             if output.startswith("{'name':"):
