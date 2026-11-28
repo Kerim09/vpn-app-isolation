@@ -47,3 +47,7 @@ Next: execute mandatory VM matrix on actual Plasma/MAX/physical uplinks. Stable 
 - PASS:5 actual native Wayland +5 XWayland GUI/tray checks; independent X11 login/autostart/reboot still NOT RUN.
 - PASS: v0.1.2 prerelease published at9e9f849 after all three exact-source CI jobs; all asset sizes/SHA256 verified. Prior release assets unchanged.
 - BLOCKED/NOT RUN: actual MAX, physical radio/cable, real VPN clients, fresh Plasma login/full visual review/independent X11 session, reboot/resume and existing desktop/UFW/Docker coexistence.
+
+## 0.2.0 development
+
+See [stages 0–16 and acceptance criteria](docs/V0.2_REQUIREMENTS.md). The offline native-command pilot and policy editor precede integration with the installed privileged launch path. Next gate is real offline kernel acceptance followed by a pinned direct-network launch with LAN denial.

@@ -126,3 +126,7 @@ QT_QPA_PLATFORM=xcb DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus \
 Use the actual Wayland socket name if different. Expected five PASS verdicts per backend. The SNI ownership test compares process credentials as seen by the same bus, not PID numbers from different sandbox namespaces. Existing native source runs are in docs/gui-evidence-0.1.2.json. A source fallback-icon warning when the package icon is absent is not a null-icon result if the KDE theme supplies it. No screenshot/human layout, new login/autostart or installed MAX acceptance is inferred.
 
 The final TUN extension creates a real kernel TUN using a temporary0600 character node in the lab’s private /run, never the owner’s /dev. An outside UDP frame must reach its file descriptor; the isolated forced route must increment the actual DROP counter and deliver no frame. Frames stay in memory; closing the nonpersistent fd destroys interface/routes. This follows the [kernel TUN interface](https://docs.kernel.org/networking/tuntap.html). It is not a real VPN client/server acceptance test.
+
+## 0.2 offline and application acceptance
+
+Run the ordinary test suite against the rebuilt DEB. For the separate strict MAX session use the scenario matrix in [the acceptance contract](V0.2_REQUIREMENTS.md), an artificial account and dummy media/files. Record the exact package hashes, kernel, desktop backend and independent broker observations. Test revocation during a live stream before claiming support.

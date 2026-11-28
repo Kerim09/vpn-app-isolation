@@ -48,7 +48,10 @@ def main():
     command(['ufw','allow','54321/tcp','comment','vai-foreign-fixture'])
     command(['nft','add','table','inet','foreign_fixture'])
     config=Path('/etc/vpn-app-isolation/config.json')
-    old=ART/'VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run'
+    previous=(ART/'previous-version').read_text().strip()
+    if previous not in {'0.1.1','0.1.2'}:
+        raise ValueError('Unexpected upgrade baseline')
+    old=ART/f'VPN-App-Isolation-{previous}-Linux-x86_64-installer.run'
     new=ART/f'VPN-App-Isolation-{version}-Linux-x86_64-installer.run'
     command(['/bin/bash',str(old)],timeout=120)
     verdict('actual previous-version installer and running service',active('vpn-app-isolation'))
@@ -147,10 +150,10 @@ def main():
     command(['/bin/bash',str(new)],timeout=120)
     verdict('actual reinstall preserves enrollment and settings',active('vpn-app-isolation') and json.loads(registry.read_text())['uid']==1000 and json.loads(config.read_text())['log_level']=='WARNING')
     backups=Path('/var/lib/vpn-app-isolation/backups')
-    old_hash=next(a['sha256'] for a in json.loads((ROOT/'docs/release-evidence-0.1.1.json').read_text())['assets'] if a['name'].endswith('.deb'))
+    old_hash=next(a['sha256'] for a in json.loads((ROOT/f'docs/release-evidence-{previous}.json').read_text())['assets'] if a['name'].endswith('.deb'))
     rollback=next(p for p in backups.iterdir() if (p/'rollback.deb').exists() and hashlib.sha256((p/'rollback.deb').read_bytes()).hexdigest()==old_hash)
     command(['/bin/bash',str(ROOT/'update.sh'),'--rollback',str(rollback)],timeout=120)
-    verdict('actual rollback installs previous package',command(['dpkg-query','-W','-f=${Version}','vpn-app-isolation']).stdout=='0.1.1' and active('vpn-app-isolation'))
+    verdict('actual rollback installs previous package',command(['dpkg-query','-W','-f=${Version}','vpn-app-isolation']).stdout==previous and active('vpn-app-isolation'))
     command(['/bin/bash',str(new)],timeout=120)
     command(['/bin/bash',str(ROOT/'uninstall.sh'),'--purge'],timeout=120)
     verdict('actual uninstall removes owned runtime',not Path('/run/netns/vai-direct').exists() and not Path('/usr/bin/vai-daemon').exists())

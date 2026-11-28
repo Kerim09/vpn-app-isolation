@@ -67,6 +67,10 @@ jobs:
         run: sudo ./scripts/vm-kernel-test.sh --disposable-vm
 
   installed-lifecycle:
+    strategy:
+      fail-fast: false
+      matrix:
+        previous: ["0.1.1", "0.1.2"]
     needs: test-build
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -81,18 +85,34 @@ jobs:
       - name: Verified previous installer for upgrade and rollback
         env:
           GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ matrix.previous }}
         run: |
-          gh release download v0.1.1 --repo Kerim09/vpn-app-isolation --pattern 'VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run' --dir .local/lifecycle-artifacts
+          gh release download "v$PREVIOUS" --repo Kerim09/vpn-app-isolation --pattern "VPN-App-Isolation-$PREVIOUS-Linux-x86_64-installer.run" --dir .local/lifecycle-artifacts
           python3 - <<'PYVERIFY'
-          import hashlib,json
+          import hashlib,json,os
           from pathlib import Path
-          evidence=json.loads(Path('docs/release-evidence-0.1.1.json').read_text())
+          evidence=json.loads(Path('docs', 'release-evidence-'+os.environ['PREVIOUS']+'.json').read_text())
           for asset in evidence['assets']:
               if asset['name'].endswith('.run'):
                   assert hashlib.sha256((Path('.local/lifecycle-artifacts')/asset['name']).read_bytes()).hexdigest()==asset['sha256']
           PYVERIFY
+          echo "$PREVIOUS" > .local/lifecycle-artifacts/previous-version
       - name: Isolated booted systemd container
         run: |
           sudo apt-get update
           sudo apt-get install -y debootstrap systemd-container
           sudo env GITHUB_ACTIONS=true ./scripts/lifecycle-vm.sh --ephemeral-ci
+
+  offline-sandbox:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Offline pilot prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap libseccomp2 util-linux
+      - name: Headless pilot with synthetic user data
+        run: /usr/bin/python3 scripts/offline-session-test.py

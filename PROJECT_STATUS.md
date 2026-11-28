@@ -1,3 +1,13 @@
+# Project status — 0.2.0 development · 2026-11-28
+
+Local development snapshot based on main b3e09b3, matching remote main at the start. Published baseline v0.1.2 points to 9e9f849. GitHub account Kerim09 and successful baseline run 46161086437 verified. The active sandbox mounts .git read-only. No new commit, hosted run or release for these changes.
+
+Stages 0–2 have an inventory, static audit and initial threat model. Stages 3–5 have a separate experimental offline backend. Stages 8, 10, 12 and 13 have partial file transfer, GUI templates, packaging and synthetic tests. Local check/build, 71 tests with no skips, Ubuntu 26.04 installer checks and offscreen GUI startup passed. An earlier Qt test harness segfault is recorded in TEST_REPORT.md. New backend files are offline.py, file_exchange.py, profiles.py and gui/profiles.py. The installed strict graphical MAX path, live policy assignment, LAN filtering, mediation, media and telemetry enforcement are pending. Current network-only enrollment remains compatible. Registry rejects conflicting IDs; root format inspection pins a regular inode before opening it for reading.
+
+Следующий шаг — выполнить scripts/offline-session-test.py на отдельной Ubuntu с поддерживаемым Bubblewrap, проверить дочерний процесс и дескрипторы, затем соединить системный launcher с проверенным direct netns и отдельным запретом LAN. Команды локального воспроизведения приведены в AGENTS.md. Новый сценарий CI выполняется без изменения системной политики userns. Для строгого MAX и новой версии системы аппаратная приёмка NOT RUN. См. TEST_REPORT.md, docs/V0.2_REQUIREMENTS.md и docs/MAX_LINUX_SECURITY_AUDIT.md.
+
+## Historical network baseline
+
 # Project status — 0.1.2 prerelease, 2026-11-28
 
 Current stage: **8, system acceptance / IN PROGRESS**. Not stable. v0.1.1 and v0.1.0 published prerelease tags/assets are immutable. v0.1.2 is published as prerelease at9e9f849; source tag and all three release asset sizes/SHA256 verified.

@@ -23,3 +23,5 @@ Target Ubuntu 26.04 / 24.04, amd64, Plasma 6 Wayland plus X11. Versions 0.1.x ar
 - GUI system-library dependencies are canonical in packaging/gui-dependencies.txt. The installer checks the actual DEB dependency metadata; clean booted-container testing must not rely on preinstalled desktop libraries.
 - scripts/diagnose.py and migration plan/backup are read-only except private local reports/copies. Migration never stops/edits legacy MAX networking; rollback covers only recorded changes. Never automatically restore global UFW snapshots over external changes.
 - Native GUI probe is opt-in via scripts/gui-session-test.py as the desktop user, with private settings/runtime; no enrollment or launch. Compare icon-owner credentials as seen by the same real bus, because sandbox and bus PID namespaces may differ. Root/kernel/installed lifecycle scripts remain disposable-VM-only.
+
+For 0.2.x also read docs/V0.2_REQUIREMENTS.md, docs/THREAT_MODEL.md and docs/SANDBOX_ARCHITECTURE.md. Keep profile intent separate from runtime evidence and keep real MAX enrollment opt-in.

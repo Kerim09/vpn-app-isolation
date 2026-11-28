@@ -6,6 +6,7 @@ from dataclasses import asdict
 import hashlib
 import json
 import os
+import pwd
 from pathlib import Path
 import sys
 from typing import Any, Callable
@@ -14,10 +15,11 @@ from PySide6.QtCore import QObject, QRunnable, QSettings, QThreadPool, QTimer, Q
 from PySide6.QtGui import QAction, QCloseEvent, QColor, QIcon, QPalette
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
-    QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
+    QFileDialog, QInputDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QStackedWidget,
     QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget, QMenu)
 
+from .profiles import ProfileDialog
 from .. import __version__
 from ..common import CONFIG, IsolationError, load_config
 from ..daemon.diagnostics import anonymize
@@ -135,7 +137,7 @@ class Window(QMainWindow):
         layout.addWidget(warning)
         form = QFormLayout()
         self.cards: dict[str, QLabel] = {}
-        for key, ru, en in [('state','Защита','Protection'),('service','Служба','Service'),('ufw','UFW','UFW'),
+        for key, ru, en in [('state','Сетевая защита','Network protection'),('service','Служба','Service'),('ufw','UFW','UFW'),
             ('guard','Guard','Guard'),('uplink','Физический интерфейс','Physical interface'),('gateway','Шлюз','Gateway'),
             ('vpn','VPN / неизвестные интерфейсы','VPN / unknown interfaces'),('count','Приложений','Applications'),
             ('test','Последняя системная проверка','Last system test')]:
@@ -156,6 +158,7 @@ class Window(QMainWindow):
         _, layout = self.page(self.t('Приложения', 'Applications'))
         row = QHBoxLayout()
         self.button(self.t('Добавить', 'Add'), self.add_dialog, row)
+        self.button(self.t('Шаблоны профилей', 'Profile templates'), self.profile_templates, row)
         self.button(self.t('Файл…', 'Executable…'), self.manual_add, row)
         self.button(self.t('Запустить', 'Launch'), self.launch_selected, row)
         self.button(self.t('Включить в меню', 'Enable in menu'), self.enable_selected, row)
@@ -166,9 +169,14 @@ class Window(QMainWindow):
         self.button(self.t('Удалить из списка', 'Remove from list'), self.remove_selected, row)
         self.button(self.t('Проверить / соединения', 'Check / connections'), self.diagnose, row)
         layout.addLayout(row)
+        offline_row = QHBoxLayout()
+        self.button(self.t('Без сети и экрана', 'Run offline without display'), self.launch_offline, offline_row)
+        self.button(self.t('Файл в песочницу…', 'Copy file into sandbox…'), lambda: self.offline_file(False), offline_row)
+        self.button(self.t('Файл из песочницы…', 'Save file from sandbox…'), lambda: self.offline_file(True), offline_row)
+        layout.addLayout(offline_row)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels([self.t('Приложение','Application'), self.t('Установка','Package'),
-            self.t('Исполняемый файл','Executable'), self.t('Процессы','Processes'), self.t('Защита','Protection'),
+            self.t('Исполняемый файл','Executable'), self.t('Процессы','Processes'), self.t('Сетевая защита','Network protection'),
             self.t('Маршрут / тест','Route / test')])
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -182,6 +190,9 @@ class Window(QMainWindow):
             'Restart terminates only the observed process tree of this application.'))
         note.setWordWrap(True)
         layout.addWidget(note)
+
+    def profile_templates(self) -> None:
+        ProfileDialog(self, self.settings, self.t).exec()
 
     def _settings(self) -> None:
         _, layout = self.page(self.t('Настройки', 'Settings'))
@@ -277,7 +288,7 @@ class Window(QMainWindow):
             self.tray.showMessage('VPN App Isolation', states.get(state,state), QSystemTrayIcon.MessageIcon.Warning)
         violations = set(status.get('violations',[]))
         if violations - self.last_violations and self.notifications.isChecked():
-            self.tray.showMessage('VPN App Isolation',self.t('Обнаружен процесс вне изоляции','Process outside isolation detected'),QSystemTrayIcon.MessageIcon.Critical)
+            self.tray.showMessage('VPN App Isolation',self.t('Процесс вне сетевого пространства direct-only','Process outside the direct-only network namespace'),QSystemTrayIcon.MessageIcon.Critical)
         self.last_violations = violations
         self.previous_state = state
         self.table.setRowCount(0)
@@ -286,7 +297,7 @@ class Window(QMainWindow):
             row = self.table.rowCount()
             self.table.insertRow(row)
             procs = status.get('app_processes',{}).get(identifier,[])
-            protection = ('UNPROTECTED' if any(not p['protected'] for p in procs) else state) if procs else self.t('Не запущено','Not running')
+            protection = (self.t('Вне direct-only', 'Outside direct-only') if any(not p['protected'] for p in procs) else state) if procs else self.t('Не запущено','Not running')
             fields = [app['name'],app['method'],app['executable'],str(len(procs)),protection,
                       uplink.get('name','BLOCKED')+' / NOT RUN']
             for column,text in enumerate(fields):
@@ -389,6 +400,47 @@ class Window(QMainWindow):
             # Restore before daemon removal: errors leave the protected launcher intact.
             Overrides().disable(identifier)
             self.work(lambda: self.client.call('Remove',identifier), lambda _: self.refresh())
+        except Exception as exc:
+            self.error(str(exc))
+
+    def launch_offline(self) -> None:
+        from ..offline import run
+        from ..launchers.desktop import expand
+        try:
+            identifier = self.selected()
+            app = self.status['apps'][identifier]
+            if not app['supported'] or app['environment'] or app['method'] not in {'manual', 'DEB/native'}:
+                raise IsolationError(self.t('Тип запуска не поддерживается', 'Unsupported launch configuration'))
+            command = [app['executable'], *expand(app['arguments'], [], name=app['name'],
+                       icon=app['icon'], desktop=app['desktop'])]
+            home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+            def operation() -> None:
+                result = run(home, identifier, command)
+                if result:
+                    raise IsolationError(self.t('Ошибка песочницы или команды', 'Sandbox or command failed') + f' ({result})')
+            self.work(operation, lambda _: self.statusBar().showMessage(
+                self.t('Автономная команда завершена', 'Offline command completed'), 6000))
+        except Exception as exc:
+            self.error(str(exc))
+
+    def offline_file(self, exporting: bool) -> None:
+        from ..file_exchange import transfer
+        try:
+            identifier = self.selected()
+            if exporting:
+                name, ok = QInputDialog.getText(self, self.t('Изолированные загрузки', 'Sandbox downloads'),
+                    self.t('Имя файла в /downloads', 'Filename in /downloads'))
+                if not ok or not name:
+                    return
+                if name in {'.', '..'} or Path(name).name != name:
+                    raise IsolationError(self.t('Укажите только имя файла', 'Enter a single filename'))
+                path, _ = QFileDialog.getSaveFileName(self, self.t('Сохранить в новый файл', 'Save to a new file'), name)
+            else:
+                path, _ = QFileDialog.getOpenFileName(self, self.t('Файл для песочницы', 'Choose a file for the sandbox'))
+                name = Path(path).name
+            if path:
+                self.work(lambda: transfer('export' if exporting else 'import', identifier, Path(path), name),
+                    lambda _: self.statusBar().showMessage(self.t('Копирование завершено', 'File copied'), 6000))
         except Exception as exc:
             self.error(str(exc))
 

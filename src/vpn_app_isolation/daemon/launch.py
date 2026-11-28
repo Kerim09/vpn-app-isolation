@@ -29,13 +29,15 @@ def validate_app(value: dict[str, Any], uid: int) -> dict[str, Any]:
     resolved = executable.resolve()
     if resolved.name in {"flatpak", "snap", "sudo", "pkexec", "env"} or ".appimage" in resolved.name.lower() or resolved.is_relative_to("/snap"):
         raise IsolationError("This packaging/wrapper backend is not supported")
-    # The user may replace a home executable between path checks and this
-    # header read. Never block the privileged main loop opening a FIFO/device.
-    descriptor = os.open(resolved, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
-    with os.fdopen(descriptor, "rb") as stream:
-        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+    # Pin the inode without invoking a replacement device's open operation.
+    descriptor = os.open(resolved, os.O_PATH | os.O_NOFOLLOW)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise IsolationError("Executable changed to a non-regular file")
-        header = stream.read(12)
+        with open(f"/proc/self/fd/{descriptor}", "rb") as stream:
+            header = stream.read(12)
+    finally:
+        os.close(descriptor)
     if header.startswith(b"\x7fELF") and header[8:10] == b"AI":
         raise IsolationError("AppImage requires a verified dedicated backend")
     home = Path(pwd.getpwuid(uid).pw_dir)

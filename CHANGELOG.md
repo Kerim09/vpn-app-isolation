@@ -48,3 +48,7 @@
 - Corrected UFW route-rule deletion order after real integration failure; refuse initial adoption of reserved-veth firewall rules.
 
 - Published public source and v0.1.0 prerelease with .run/DEB/SHA256SUMS; uploaded asset hashes and tag commit verified.
+
+## 0.2.0 (unreleased)
+
+Experimental offline native launcher, portable profile templates, single-file private downloads exchange, Linux MAX package audit and version-specific acceptance contract. Strict messenger integration and real device acceptance are pending.

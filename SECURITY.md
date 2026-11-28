@@ -60,3 +60,5 @@ Executable-format inspection opens nonblocking/no-follow and checks the opened d
 Before allocating the fixed10.203.254.0/30, explicit remote10/8 or narrower private aggregates are conflicts even when less specific than /30. Otherwise the new connected route could shadow another application’s remote private destination. Broad public split-default VPN routes are not treated as explicit private address allocations. Creation refuses before mutating network state.
 
 Stop revocation also validates firewall ownership: current boot plus schema-2 table nonce, or exact legacy runtime and guard fingerprint. A reserved table/set name alone never authorizes modification. The independent shell fallback validates the protected fixed journal; when table ownership is unproven it may only sever the exact journaled namespace/veth identity. An unconfigured service leaves a foreign vai_guard table unchanged.
+
+See [system threat model](docs/THREAT_MODEL.md) and [permission boundaries](docs/PERMISSIONS.md) for 0.2 development. Historical kernel acceptance applies to the network baseline.

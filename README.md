@@ -1,5 +1,7 @@
 # VPN App Isolation
 
+Разработка 0.2.0 экспериментальна. Отдельный offline-пилот и редактор шаблонов пока не обеспечивают защищённые звонки MAX. [Architecture](docs/SANDBOX_ARCHITECTURE.md) · [Permissions](docs/PERMISSIONS.md) · [MAX audit](docs/MAX_LINUX_SECURITY_AUDIT.md)
+
 Менеджер прямого сетевого выхода приложений для Ubuntu: выбранные приложения запускаются в отдельном network namespace и могут выходить через проверенные физические Ethernet/Wi-Fi. Остальная система сохраняет свою маршрутизацию, включая VPN.
 
 **0.1.2 — экспериментальный prerelease. Обязательные системные тесты не выполнены. Не заменяйте существующую изоляцию MAX на рабочей машине до испытаний в отдельной VM.** [Результаты](TEST_REPORT.md) · [Ограничения безопасности](SECURITY.md) · [English](README.en.md).

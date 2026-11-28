@@ -60,8 +60,10 @@ def main() -> None:
         except IsolationError:
             return None
 
-    def save() -> None:
-        atomic_json(registry_path, registry)
+    def save_apps(uid: int, apps: dict[str, Any]) -> None:
+        replacement = {**registry, "uid": uid, "apps": apps}
+        atomic_json(registry_path, replacement)
+        registry.update(replacement)
 
     def tick() -> bool:
         nonlocal last_signature, initialized
@@ -125,22 +127,28 @@ def main() -> None:
         @api_error
         def Register(self, payload: str, sender: str = "") -> str:
             uid = authorize(sender, True)
-            if len(payload) > 65536 or len(registry["apps"]) >= 128:
+            if len(payload) > 65536:
                 raise IsolationError("Application registry limit reached")
             value = validate_app(json.loads(payload), uid)
             identifier = app_id(value["id"])
-            registry["uid"] = uid
-            registry["apps"][identifier] = value
-            save()
+            previous = registry["apps"].get(identifier)
+            if previous is not None and previous != value:
+                raise IsolationError("Application identifier already enrolled with different settings")
+            if previous is None and len(registry["apps"]) >= 128:
+                raise IsolationError("Application registry limit reached")
+            save_apps(uid, {**registry["apps"], identifier: value})
             tick()
             return identifier
 
         @dbus.service.method(BUS, in_signature="s", out_signature="", sender_keyword="sender")
         @api_error
         def Remove(self, identifier: str, sender: str = "") -> None:
-            authorize(sender, True)
-            registry["apps"].pop(app_id(identifier), None)
-            save()
+            uid = authorize(sender, True)
+            identifier = app_id(identifier)
+            if identifier in registry["apps"]:
+                remaining = registry["apps"].copy()
+                del remaining[identifier]
+                save_apps(uid, remaining)
             # Does not kill processes or tear down their guard.
 
         @dbus.service.method(BUS, in_signature="s", out_signature="", sender_keyword="sender")

@@ -1,0 +1,39 @@
+# MAX Linux — аудит пакета / package audit
+
+**2026-11-28 · max 26.41.1 · amd64 · DEB.** Проверены файлы установленного пакета через dpkg-query, apt-cache policy, file, readelf -d и sha256sum. В локальном индексе APT версия есть в download.max.ru/linux/deb stable/main, кандидат обновления 26.42.0. Источник первоначальной установки неизвестен. Данные пользователя, работающий сеанс и сеть не исследовались.
+
+## Подтверждено статически / confirmed package contents
+
+Главный ELF использует Qt 6 Quick, Multimedia, Network, WebSockets, Positioning, WebView и Qt WebEngine. Пакет содержит QtWebEngineProcess, отдельный max-service, crashpad_handler, библиотеки звонков, PulseAudio, ALSA, D-Bus, libnotify, обновления и отчётов о сбоях. Desktop-файл запускает /usr/share/max/bin/max с %U, регистрирует схему max, объявляет D-Bus activation и поддержку уведомлений. Проверка списка файлов пакета не обнаружила ASAR или исполняемого файла с именем Electron. Проверка sandbox должна включать дочерние процессы Qt WebEngine и службы звонков.
+
+| Файл | SHA-256 |
+|---|---|
+| /usr/share/max/bin/max | 27885d8b14c3625d2934b28548b0bd94f23a82700b03a7d91f261c90ecb1043e |
+| /usr/share/max/bin/max-service/bin/max-service | e6a819818f481b72a82092e665b5664c4e51356abd6b62f6228e032dfb561a79 |
+| /usr/share/max/bin/crashpad_handler | 0e6ca3ca09a4ea37f2fa3694519c15ff34a29d09916b83fa17f84d4fdccc39aa |
+| /usr/share/max/libexec/QtWebEngineProcess | ad8aa47d354af99198ae6e537420219775a9aaa043137a441bb22c8bf5f93e8c |
+| /usr/share/max/lib64/libtracer_crash_reporter.so | f80d03fe69d86223ee9fad4a465b83989a2f86c3a38e96fc8df5d061ceb11578 |
+| /usr/share/max/lib64/libupdater_oneme.so | 7c4aaeeb3a37202ede29ee0fbe15f306504a3f136be3f8b279345b6552dfa688 |
+| /usr/share/applications/max.desktop | 39551288804be8fe3bedd1a958d3e75bc4b08888fe3b611ca6c317e1a3e809dc |
+
+## Возможности и гипотезы / capabilities and hypotheses
+
+Библиотеки updater и crash reporter и модуль QML MeStatisticModule дают основания отдельно проверить обновления, диагностику и события использования. Неизвестны их активация, состав данных, адресаты и возможность отключения без потери функций. Подтверждённых необязательных сетевых правил для Linux — 0.
+
+Предоставленный fork и его исходный проект разбирают Android-пакет ru.oneme.app, разрешения AndroidManifest и классы MyTracker. Связанная статья описывает статический разбор APK. Android-разрешения и Google Advertising ID неприменимы как модель разрешений Ubuntu. Наличие соответствующего Linux SDK, идентификаторов или отправки событий остаётся гипотезой. [Fork](https://github.com/holzip/MAX-deep-analysis-of-the-messenger/tree/e7b0f180997f819540b91fa7ba24f202ffe8908d), [исходный отчёт](https://github.com/KARENKING112/max-deep-analysis-of-the-messenger/tree/f879fdf1f9fccf27bba8d2797869d57b51a61416), [разбор APK](https://habr.com/ru/articles/938518/).
+
+## Не проверено / NOT RUN
+
+| Объект наблюдения | Требуемый эксперимент на отдельном стенде |
+|---|---|
+| Домашний каталог, другие приложения, браузеры, mount points, журналы, процессы, окружение, hardware identifiers | Запустить с искусственным профилем, проверить обращения к приманкам и отказ доступа |
+| Камера, микрофон, вывод звука, Bluetooth, ввод, clipboard, геолокация | Сопоставить действия пользователя с наблюдениями доверенного compositor и медиасервера, проверить отзыв во время звонка |
+| IPC, порталы, файлы, уведомления, активация, дочерние процессы | Проверить namespace, cgroup и разрешённые сервисы при запуске, открытии ссылки и повторном запуске |
+| DNS, протоколы, назначения, локальные службы, сетевые интерфейсы | Раздельно измерить простой, вход, обмен сообщениями, загрузки, звонки и проверку обновления с тестовыми аккаунтами |
+| Скачиваемые компоненты, идентификация устройства, обязательность операций | Сопоставить действия с изменениями собственного хранилища и повторить сценарий при выборочном отказе |
+
+**English.** Installed MAX 26.41.1 is a native Qt 6 application with Qt WebEngine, a call service and packaged crash-reporting and update components. Runtime observations, permissions, syscall traces, network destinations, update behavior and optional telemetry remain unverified. The hashes identify this inspected installation. Repeat the inventory after each update, then test with synthetic accounts on an isolated machine before granting additional permissions.
+
+### Повторная проверка / recheck
+
+Run `python3 scripts/check-max-package.py` as the desktop user. Exit 0 means the installed amd64 version and the seven selected files match this audit. Exit 1 requires review of a version or content change. Exit 2 means the comparison could not be completed. The check is a read-only snapshot of selected package components. It provides neither a signature check for the entire package nor a launch-time integrity guarantee. После обновления повторить аудит новых файлов, desktop-активации, процессов и разрешений до утверждения нового эталона.

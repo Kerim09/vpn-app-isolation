@@ -1,5 +1,7 @@
 # VPN App Isolation
 
+Version 0.2.0 is in development. The offline pilot and policy templates do not yet provide a strict graphical messenger or managed calls. [Architecture](docs/SANDBOX_ARCHITECTURE.md) · [Permissions](docs/PERMISSIONS.md) · [MAX audit](docs/MAX_LINUX_SECURITY_AUDIT.md)
+
 A Qt 6 application manager for Ubuntu. Enrolled applications launch inside a network namespace with direct-only access through positively verified Ethernet/Wi-Fi interfaces. Other applications retain their existing routing, including VPN use.
 
 **0.1.2 is an experimental prerelease. Mandatory system acceptance is NOT RUN/BLOCKED. Do not replace existing MAX isolation on a working computer before disposable-VM validation.** [Evidence](TEST_REPORT.md) · [Security boundaries](SECURITY.md) · [Русский](README.md).

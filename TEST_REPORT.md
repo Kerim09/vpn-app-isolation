@@ -1,3 +1,19 @@
+# 0.2.0 working-tree evidence · 2026-11-28
+
+| Scope | Result |
+|---|---|
+| Source checks, rebuilt DEB and installer | PASS, 71 ordinary tests with no skips, checksums, install.sh --check / --dry-run and self-extractor --dry-run |
+| Qt GUI test harness, first attempt | FAIL, Python 3.14 / PySide6 process received SIGSEGV with Window patched before Qt initialization. Cause unconfirmed |
+| Qt GUI startup with isolated settings/runtime | PASS, normal offscreen --smoke-test exited 0 |
+| MAX 26.41.1 package inventory and repeat fingerprint | PASS, seven matching installed components |
+| Qt profile dialog RU/EN, copy/edit/reload/delete | PASS, offscreen user settings fixture |
+| GUI offline action and file picker dispatch | PASS, offscreen with simulated execution/refusal; no network fallback observed |
+| Offline kernel positive control | BLOCKED inside development sandbox; negative kernel checks could not run |
+| New hosted Actions, actual app, desktop mediators, calls, real devices and complete matrix | NOT RUN |
+| Historical kernel, lifecycle, Wayland/XWayland acceptance below | Applies to 0.1.2 only |
+
+## Historical network baseline
+
 # Test report — 0.1.2 prerelease
 
 Use PASS / FAIL / BLOCKED / NOT RUN. Query completion, mocked unit effects, actual kernel evidence, installed system behavior and real desktop/MAX acceptance are different evidence.

@@ -46,7 +46,7 @@ def build(out: Path) -> Path:
     shutil.copytree(ROOT/'src/vpn_app_isolation', base/'vpn_app_isolation', ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     shutil.copytree(ROOT/'packaging/third-party-licenses', base/'licenses')
     entrypoints = {'vpn-app-isolation':'gui.main', 'vai-launch':'launchers.client', 'vai-daemon':'daemon.service',
-                   'vai-enter':'daemon.enter', 'vai-maintenance':'daemon.maintenance', 'vai-restore':'launchers.restore'}
+                   'vai-offline':'offline', 'vai-enter':'daemon.enter', 'vai-file':'file_exchange', 'vai-maintenance':'daemon.maintenance', 'vai-restore':'launchers.restore'}
     for name,module in entrypoints.items():
         path = stage/'usr/bin'/name
         path.parent.mkdir(parents=True,exist_ok=True)
@@ -81,6 +81,7 @@ Version: {VERSION}
 Architecture: amd64
 Maintainer: Kerim09 <128030854+Kerim09@users.noreply.github.com>
 Depends: python3 (>= 3.12), python3-dbus, python3-gi, iproute2, nftables, ufw, network-manager, policykit-1, systemd, util-linux, desktop-file-utils, {", ".join(GUI_DEPENDENCIES)}
+Suggests: bubblewrap, libseccomp2
 Section: net
 Priority: optional
 Homepage: https://github.com/Kerim09/vpn-app-isolation

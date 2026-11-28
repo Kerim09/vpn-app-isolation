@@ -66,6 +66,11 @@ class ServiceTests(unittest.TestCase):
                 import json
                 api.Register(json.dumps(asdict(app)),sender=':1.42')
                 self.assertTrue((root/'applications.json').exists())
+                with self.assertRaisesRegex(dbus.DBusException, "already enrolled"):
+                    api.Register(json.dumps({**asdict(app), "executable": "/usr/bin/false"}), sender=":1.42")
+                with patch.object(service, "atomic_json", side_effect=OSError("disk full")):
+                    with self.assertRaisesRegex(dbus.DBusException, "disk full"):
+                        api.Remove(app.id, sender=":1.42")
                 bus.get_unix_user.return_value = 1001
                 with self.assertRaises(dbus.DBusException):
                     api.Remove(app.id,sender=':1.43')

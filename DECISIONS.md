@@ -58,3 +58,7 @@ Format inspection uses nonblocking/no-follow open and descriptor regular-file va
 
 ## ADR-019 — prove ownership before stop revocation
 Reserved resource names are not ownership proof. Engine.block requires a current boot and matching schema-2 table nonce, or exact legacy runtime plus the stored guard fingerprint, before changing the nft set. A mismatched/damaged guard quarantines only an identified owned veth. The fixed shell stop hook independently checks the protected journal and table-level nonce before flushing; if the Python helper is broken, exact saved namespace inode/veth index can sever the owned link without touching an unproven firewall. Unconfigured stop/uninstall must preserve a foreign table even when named vai_guard. The private Engine lab masks /var/lib as well as /run so the fixed stop hook reads production-shaped private state.
+
+## ADR-019 — separate offline launch and policy templates
+
+Implement a desktop-user Bubblewrap backend for offline, headless native commands first. No additional privileged daemon method is required. A fresh offline network namespace is appropriate only for offline mode. Combined direct mode requires preserving the verified existing namespace and checking the full process tree. Profile import carries only enumerated policy values. User-selected file exchange copies a pinned regular inode into an unnamed file, publishes it without overwrite and grants no directory access.
