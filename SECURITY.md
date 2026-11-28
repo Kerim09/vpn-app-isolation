@@ -1,6 +1,6 @@
 # Security model / модель безопасности
 
-**0.1.2 is an experimental prerelease candidate; 0.1.1 is the previous prerelease. Mandatory system acceptance is BLOCKED / NOT RUN. Do not replace existing MAX isolation on a working computer yet.**
+**0.1.2 is an experimental prerelease; 0.1.1 is the previous prerelease. Mandatory system acceptance is BLOCKED / NOT RUN. Do not replace existing MAX isolation on a working computer yet.**
 
 ## Protected path
 

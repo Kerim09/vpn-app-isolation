@@ -6,14 +6,14 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 |---|---|---|
 | 0 P0 | Read-only audit, Click&Paste, requirements, GitHub identity | PASS; private evidence ignored; privileged host audit BLOCKED |
 | 1 P0 | netns/veth, direct table, terminal no-fallback; depends 0 | Code/unit/synthetic real kernel PASS; physical acceptance BLOCKED |
-| 2 P0 | UFW/guard/NAT/DNS/NM; depends 1 | Actual synthetic UFW grant/delete/idempotence/reload/disable PASS; real NM/VPN/DNS/established-flow timing BLOCKED |
-| 3 P0 | restricted system bus/Polkit/root child; depends 2 | API simulation PASS; actual synthetic credential/capability/broker mask PASS; live desktop authorization NOT RUN |
+| 2 P0 | UFW/guard/NAT/DNS/NM; depends 1 | Actual private-kernel DNS/IPv6/streams/UFW and installed NM restart PASS; real target VPN/hardware timing BLOCKED |
+| 3 P0 | restricted system bus/Polkit/root child; depends 2 | Unit + actual installed inactive denial/fixture authorization/other UID/credential drop PASS; native admin-agent session NOT RUN |
 | 4 P1 | discovery/native MAX/launcher/overrides; depends 3 | Unit PASS; existing launchers preserved until verified process; actual MAX/menu/update BLOCKED |
-| 5 P1 | GUI/tray/singleton/themes/RU-EN/settings; depends 4 | Real source/bundled offscreen four-page GUI PASS; native Plasma/login NOT RUN |
+| 5 P1 | GUI/tray/singleton/themes/RU-EN/settings; depends 4 | Installed offscreen singleton and actual source Wayland/XWayland tray PASS; fresh login/full visual matrix NOT RUN |
 | 6 P0 | runtime/process/route/guard diagnostics/export; depends 3–5 | Real synthetic kernel inspector + export unit PASS; packet-capture monitoring/real transitions BLOCKED |
-| 7 P1 | install/update/remove/rollback/run/DEB/SHA; depends 6 | Build/protected payload/integrity/dry-run PASS; live lifecycle/rollback NOT RUN |
-| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | 0.1.2:57 unit/package,154 kernel,46 installed and10 native-source GUI PASS; target MAX/physical/VPN matrix BLOCKED.  IN PROGRESS: 0.1.1 ownership/probe/DNS/first-FIB fixes PASS; 41 tests and 62 hosted kernel cases PASS including resolver/IPv6/streams/capture/fresh Engine/pinned diagnostics; final packaging/publication PASS. Prior 0.1.0 19 kernel cases are historical; actual-system matrix BLOCKED/NOT RUN |
-| 9 P1 | public main/Actions/release; depends 8 readiness disclosure | PASS for experimental scope: public main, both CI jobs, published v0.1.0 / v0.1.1 prereleases and verified assets |
+| 7 P1 | install/update/remove/rollback/run/DEB/SHA; depends 6 | Actual booted Ubuntu24 install/upgrade/reinstall/rollback/purge and foreign-rule preservation PASS; full target desktop matrix NOT RUN |
+| 8 P0 | tests/security/mandatory VM matrix; depends 1–7 | IN PROGRESS:57 unit/package,154 kernel,46 installed and10 native-source GUI PASS; target MAX/physical/VPN matrix BLOCKED |
+| 9 P1 | public main/Actions/release; depends 8 readiness disclosure | Public main and all three CI jobs PASS; v0.1.0/v0.1.1 preserved; v0.1.2 final prerelease publication pending |
 
 ## Remaining work before stable
 
@@ -21,7 +21,7 @@ Code implementation and system acceptance are separate. P0 safety, P1 usable rel
 - P0: actual session Polkit denial/other UID, portals/broker masks/NSS, native Chromium sandbox and cgroup lifecycle checks.
 - PASS for modern schema-2 recovery/removal: 154 real kernel cases including 46 actual SIGKILL boundaries at 75148c9; live target matrix still required. Legacy unidentifiable partial state remains review-only.
 - P1: real Plasma service-autostart and pidfd restart validation; detached descendants, pinned launcher migration/desktop update detection and customized XDG restoration.
-- P1: full install/update/rollback/remove acceptance and reviewed cleanup of retained user preferences/recovery state.
+- P1: complete target desktop install/update/rollback/remove coexistence; actual private booted-container lifecycle already PASS. Recovery state/preferences remain intentionally retained for review.
 - P2: verified Flatpak/Snap/AppImage, per-app namespaces, multiple users, stronger IPC/AppArmor enforcement.
 
 Next: execute mandatory VM matrix on actual Plasma/MAX/physical uplinks. Stable release remains blocked.
