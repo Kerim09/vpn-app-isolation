@@ -102,3 +102,15 @@ class MenuEnrollmentSafetyTests(unittest.TestCase):
         status['state'] = 'BLOCKED'
         with self.assertRaises(IsolationError):
             require_verified_process(status,key)
+
+class RestartSelectionTests(unittest.TestCase):
+    def test_restart_selects_children_without_unrelated_app(self):
+        from vpn_app_isolation.launchers.restart import select_tree
+        parent={'pid':100,'ppid':1,'protected':True}
+        child={'pid':101,'ppid':100,'protected':True}
+        unrelated={'pid':200,'ppid':1,'protected':True}
+        status={'app_processes':{'key':[parent]},'processes':[parent,child,unrelated]}
+        self.assertEqual([p['pid'] for p in select_tree(status,'key')],[101,100])
+        parent['protected']=False
+        with self.assertRaises(IsolationError):
+            select_tree(status,'key')

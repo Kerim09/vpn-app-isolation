@@ -6,7 +6,7 @@ A Qt 6 application manager for Ubuntu. Enrolled applications launch inside a net
 
 The source implements a namespace/veth engine, dedicated policy table with terminal unreachable fallback protection, scoped UFW route grants, a persistent nft drop guard/NAT, blocked isolated IPv6, explicit DNS/NSS configuration, sender-bound system D-Bus/Polkit service, unprivileged GUI/tray, XDG Autostart, app discovery and reversible desktop overrides. Unit tests and offscreen GUI checks run without root. Actual kernel isolation and MAX operation have not been certified.
 
-The GUI offers Overview, Applications, Settings and Diagnostics. Installed MAX desktop entries are discovered and offered for enrollment. Native/DEB is the first backend. Flatpak/Snap/AppImage are explicitly unsupported. Automatic restart, per-app namespaces, multiple enrolled users and mandatory control of manually launched binaries are not implemented.
+The GUI offers Overview, Applications, Settings and Diagnostics. Installed MAX desktop entries are discovered and offered for enrollment. Native/DEB is the first backend. Flatpak/Snap/AppImage are explicitly unsupported. Restart of the observed process tree uses user-owned pidfds; per-app namespaces, multiple enrolled users and mandatory control of manually launched binaries are not implemented.
 
 ## Install
 

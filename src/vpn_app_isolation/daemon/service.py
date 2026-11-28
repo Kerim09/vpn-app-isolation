@@ -53,6 +53,13 @@ def main() -> None:
             raise IsolationError("0.1.0 supports one enrolled user per installation")
         return uid
 
+    def service_autostart() -> bool | None:
+        try:
+            state = run(["/usr/bin/systemctl", "show", "vpn-app-isolation.service", "--property=UnitFileState", "--value"]).strip()
+            return True if state in {"enabled", "enabled-runtime"} else (False if state in {"disabled", "masked", "masked-runtime"} else None)
+        except IsolationError:
+            return None
+
     def save() -> None:
         atomic_json(registry_path, registry)
 
@@ -102,12 +109,13 @@ def main() -> None:
         def Status(self, sender: str = "") -> str:
             uid = int(bus.get_unix_user(sender))
             if uid < 1000 or uid != registry["uid"]:
-                return json.dumps({"service": "running", "state": "UNCONFIGURED", "apps": {}, "checks": {}, "last_test": "NOT RUN"})
+                return json.dumps({"service": "running", "state": "UNCONFIGURED", "apps": {}, "checks": {}, "last_test": "NOT RUN", "service_autostart": service_autostart()})
             status = inspect(engine, uid)
             try:
                 _, status["vpn_or_unknown"] = discover(load_config())
             except IsolationError:
                 status["vpn_or_unknown"] = []
+            status["service_autostart"] = service_autostart()
             status["apps"] = registry["apps"]
             status["app_processes"] = {key: processes(uid, app["executable"]) for key, app in registry["apps"].items()}
             status["violations"] = [key for key, values in status["app_processes"].items() if any(not p["protected"] for p in values)]
@@ -150,7 +158,15 @@ def main() -> None:
             engine.block()
             atomic_json(CONFIG, config, 0o644)
             engine.ensure(config)
+            logging.getLogger().setLevel(config["log_level"])
             tick()
+
+        @dbus.service.method(BUS, in_signature="b", out_signature="", sender_keyword="sender")
+        @api_error
+        def SetServiceAutostart(self, enabled: bool, sender: str = "") -> None:
+            authorize(sender, True)
+            run(["/usr/bin/systemctl", "enable" if enabled else "disable", "vpn-app-isolation.service"])
+            # Changes boot activation only; current protection remains running.
 
         @dbus.service.method(BUS, in_signature="s", out_signature="u", sender_keyword="sender")
         @api_error

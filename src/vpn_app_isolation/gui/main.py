@@ -53,6 +53,7 @@ class Window(QMainWindow):
         self.polling = False
         self.previous_state = ''
         self.last_violations: set[str] = set()
+        self.service_boot_loaded = False
         self.setWindowTitle('VPN App Isolation · 0.1.0 experimental')
         self.resize(1130, 740)
         self.setWindowIcon(QIcon.fromTheme('network-vpn', QIcon('/usr/share/icons/hicolor/scalable/apps/io.github.Kerim09.VpnAppIsolation.svg')))
@@ -157,7 +158,11 @@ class Window(QMainWindow):
         self.button(self.t('Файл…', 'Executable…'), self.manual_add, row)
         self.button(self.t('Запустить', 'Launch'), self.launch_selected, row)
         self.button(self.t('Включить в меню', 'Enable in menu'), self.enable_selected, row)
-        self.button(self.t('Отключить / удалить', 'Disable / remove'), self.remove_selected, row)
+        layout.addLayout(row)
+        row = QHBoxLayout()
+        self.button(self.t('Перезапустить', 'Restart'), self.restart_selected, row)
+        self.button(self.t('Отключить в меню', 'Disable in menu'), self.disable_selected, row)
+        self.button(self.t('Удалить из списка', 'Remove from list'), self.remove_selected, row)
         self.button(self.t('Проверить / соединения', 'Check / connections'), self.diagnose, row)
         layout.addLayout(row)
         self.table = QTableWidget(0, 6)
@@ -171,9 +176,9 @@ class Window(QMainWindow):
         self.table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.table)
         note = QLabel(self.t('Перед запуском закройте прежний экземпляр. Ручной запуск бинарника обходит менеджер. '
-            'Автоматическое завершение и перезапуск процессов пока недоступны.',
+            'Перезапуск завершает только наблюдаемое дерево процессов этого приложения.',
             'Close an existing instance first. Manual binary launch bypasses this manager. '
-            'Automatic process termination and restart are not available yet.'))
+            'Restart terminates only the observed process tree of this application.'))
         note.setWordWrap(True)
         layout.addWidget(note)
 
@@ -218,9 +223,11 @@ class Window(QMainWindow):
         layout.addLayout(form)
         self.button(self.t('Сохранить настройки GUI','Save GUI settings'), self.save_gui, layout)
         self.button(self.t('Применить сетевую политику (Polkit)','Apply network policy (Polkit)'), self.save_network, layout)
-        self.button(self.t('Автозапуск службы: инструкция','Service autostart instructions'),
-            lambda: QMessageBox.information(self, 'systemd', 'sudo systemctl enable --now vpn-app-isolation.service\n'
-                'sudo systemctl disable vpn-app-isolation.service\n\n'+self.t('Служба устанавливается с автозапуском.', 'Service autostart is enabled during installation.')), layout)
+        self.service_boot = QCheckBox(self.t('Автозапуск службы при загрузке','Service autostart at boot'))
+        self.service_boot.setChecked(True)
+        layout.addWidget(self.service_boot)
+        self.button(self.t('Применить автозапуск службы (Polkit)','Apply service autostart (Polkit)'),
+            self.save_service_autostart,layout)
         layout.addStretch()
 
     def _diagnostics(self) -> None:
@@ -246,6 +253,9 @@ class Window(QMainWindow):
         self.polling = False
         self.status = status
         state = status.get('state','ERROR')
+        if not self.service_boot_loaded and isinstance(status.get('service_autostart'),bool):
+            self.service_boot.setChecked(status['service_autostart'])
+            self.service_boot_loaded = True
         states = {'ACTIVE':self.t('Активна · проверка среды','Active · runtime checks'),
                   'BLOCKED':self.t('Сеть заблокирована','Network blocked'),
                   'ERROR':self.t('Ошибка / нет подтверждения защиты','Error / protection unverified'),
@@ -354,6 +364,24 @@ class Window(QMainWindow):
         except Exception as exc:
             self.error(str(exc))
 
+    def disable_selected(self) -> None:
+        try:
+            Overrides().disable(self.selected())
+            self.refresh()
+        except Exception as exc:
+            self.error(str(exc))
+
+    def restart_selected(self) -> None:
+        try:
+            identifier = self.selected()
+            def operation() -> Any:
+                from ..launchers.restart import terminate_for_restart
+                terminate_for_restart(self.client.status(),identifier)
+                return self.client.launch(identifier)
+            self.work(operation,lambda _:QTimer.singleShot(1000,self.refresh))
+        except Exception as exc:
+            self.error(str(exc))
+
     def remove_selected(self) -> None:
         try:
             identifier = self.selected()
@@ -398,6 +426,10 @@ class Window(QMainWindow):
             '[Desktop Entry]\nType=Application\nName=VPN App Isolation\nExec=/usr/bin/vpn-app-isolation --tray\n'
             +'Hidden='+('false' if self.autostart.isChecked() else 'true')+'\n')
         self.apply_theme()
+
+    def save_service_autostart(self) -> None:
+        enabled = self.service_boot.isChecked()
+        self.work(lambda: self.client.call('SetServiceAutostart',enabled),lambda _:self.refresh())
 
     def save_network(self) -> None:
         value = {'schema':1,'dns':[x.strip() for x in self.dns.text().split(',') if x.strip()],

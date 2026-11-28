@@ -16,6 +16,10 @@ class Client:
         import dbus
         interface = dbus.Interface(dbus.SystemBus().get_object(BUS, OBJECT), BUS)
         function = getattr(interface, method)
+        if method == "SetServiceAutostart":
+            if type(payload) is not bool:
+                raise IsolationError("Boolean service autostart required")
+            return function(dbus.Boolean(payload), timeout=130)
         return function(str(payload) if method == "Remove" else json.dumps(payload), timeout=130) if payload is not None else function(timeout=15)
 
     def status(self) -> dict[str, Any]:

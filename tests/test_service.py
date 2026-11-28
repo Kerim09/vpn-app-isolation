@@ -40,6 +40,7 @@ class ServiceTests(unittest.TestCase):
                   patch.object(service,'Engine',return_value=fake_engine),
                   patch.object(service,'discover',return_value=([],[])),
                   patch.object(service,'inspect',side_effect=lambda *x: {'state':'BLOCKED','checks':{},'processes':[]}),
+                  patch.object(service,'run',return_value='enabled'),
                   patch.object(service,'launch',return_value=SimpleNamespace(pid=12345)) as mocked_launch,
                   patch('vpn_app_isolation.daemon.launch.pwd.getpwuid',return_value=SimpleNamespace(pw_dir=name,pw_gid=1000,pw_name='test')),
                   patch.object(service.os,'geteuid',return_value=0),
@@ -72,5 +73,7 @@ class ServiceTests(unittest.TestCase):
                 mocked_launch.assert_not_called()
                 result = api.Launch(json.dumps({'id':app.id,'files':[],'session':{}}),sender=':1.42')
                 self.assertEqual(result,12345)
+                api.SetServiceAutostart(False,sender=':1.42')
+                service.run.assert_called_with(['/usr/bin/systemctl','disable','vpn-app-isolation.service'])
                 self.assertEqual(mocked_launch.call_args.args[1],1000)
                 self.assertEqual(authority.CheckAuthorization.call_args.args[0][0],'system-bus-name')

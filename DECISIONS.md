@@ -23,3 +23,6 @@ Ubuntu 24.04 repositories do not supply the required PySide6 modules. Binary art
 
 ## ADR-008 — NSS and known Unix networking brokers
 A network namespace alone does not stop glibc nss-resolve/nscd or filesystem D-Bus relays. Mount per-netns `hosts: files dns`, explicit resolvers, and mask known broker sockets in a private child mount namespace before credential drop. Leave compositor access for GUI operation and state the remaining same-UID IPC boundary. Any masking failure refuses launch.
+
+## ADR-009 — restart belongs to the desktop user
+GUI restart uses pidfds, checks UID/start time/netns against observed process records, signals only the selected application's observed tree with SIGTERM and waits at most three seconds. No root kill-PID API, forced kill, or unrelated namespace process termination. Detached/reparented helper completeness remains a documented limitation. Service boot activation uses a separate fixed boolean D-Bus operation with administrative authorization and never stops current protection.
