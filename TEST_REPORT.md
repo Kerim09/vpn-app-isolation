@@ -1,66 +1,58 @@
 # Test report — 0.1.0 experimental
 
-Statuses are PASS / FAIL / BLOCKED / NOT RUN. Configuration/code existence is not proof of isolation. Mandatory system acceptance has not passed.
+**24 local tests and 19 hosted synthetic kernel/UFW/helper cases PASS. Mandatory real desktop/hardware/MAX acceptance has not passed.** Statuses: PASS / FAIL / BLOCKED / NOT RUN. Implemented code/configuration is not proof of isolation.
 
 ## Real local checks
 
 | Check | Status | Evidence / limits |
 |---|---|---|
-| Read-only audit | PASS | Ubuntu 26.04, Plasma 6.6.7, NM 1.54.3; links/routes/rules/netns/resolved/process/package listing; raw reports ignored under .local/audit, 0600 |
-| Existing environment preservation | PASS | No host networking, existing namespace, MAX overrides, AmneziaVPN or Click&Paste modifications performed |
-| 23 unit/package tests | PASS | `PYTHONPATH=src python3 -m unittest discover -s tests -v`; validation, field codes, restore, export, failure revocation, command ordering, physical classification, DEB modes |
-| Python/shell/XML/desktop checks | PASS | `python3 scripts/check.py`; tracked credential scan included; new files rescanned before publication |
-| GUI offscreen startup | PASS | Four real Qt pages constructed; MAX discovery; unavailable service reported ERROR, not protected; screenshot retained privately |
-| Installer/package build | PASS | dpkg-deb build, exact named .run, SHA256SUMS, archive payload verification; no root installation |
-| DEB owner/mode/capabilities design | PASS | Every archive member root:root, no group/world write, no setuid/setgid bits; this does not certify live capabilities |
-| Source/.run --help/--check/--dry-run | PASS | Read-only modes exercised; dependency checks correct for bundled Qt |
-| nft syntax/netlink validation | BLOCKED | `nft --check` fails cache initialization: Operation not permitted; no parser/kernel validity claim |
-| Privileged UFW/nft/iptables audit | BLOCKED | Root unavailable in sandbox; scripts/audit.py supports user-run read-only privileged collection |
-| Live D-Bus/Polkit/child mounts | NOT RUN | Prepared system service only; no deployment on working host |
-| Actual Plasma tray/singleton/login | NOT RUN | Offscreen is not native KDE integration proof |
+| Read-only host audit | PASS | Ubuntu 26.04, Plasma 6.6.7, NM 1.54.3; links/routes/rules/netns/resolved/process/package listing. Private reports .local/audit, 0600, ignored |
+| Host preservation | PASS | No working network, MAX launcher/isolation, existing namespace, Amnezia, Docker, Click&Paste or Keenetic changes |
+| 24 tests | PASS | `PYTHONPATH=src python3 -m unittest discover -s tests -v`; validation, revoke/order, fields/restore/menu guard, restart selection, export, nft JSON normalization, DEB permissions, in-process API simulation |
+| Source/security checks | PASS | 30 Python files, shell syntax, XML, desktop validation, staged/tracked credential scan; no shell=True |
+| GUI source/offscreen | PASS | Real four-page Qt startup, MAX discovery, missing service shown ERROR |
+| GUI staged bundle | PASS | Imported Qt directly from staged DEB vendor directory and rendered all four pages on Ubuntu 26.04; no actual install |
+| DEB/.run/integrity | PASS | Named installer built, embedded payload verification, root:root payload without group/world writes or setuid/setgid, SHA256SUMS, --help/--check/--dry-run |
+| Local nft check/privileged audit | BLOCKED | Sandbox netlink/root denied; read-only user-run audit and opt-in VM script supplied; no bypass attempted |
+| Native Plasma tray/singleton/login | NOT RUN | Offscreen is not KDE integration evidence |
+| Actual dpkg install/update/rollback/removal | NOT RUN | Generated scripts reviewed/tested in read-only modes only |
 
-## Unit simulation boundary
+## Real hosted synthetic integration
 
-Engine subprocess behavior is mocked in unit tests. Failure injection verifies that the final attempted operation revokes egress, unreachable routes are installed before choosing an uplink, and allow-set commit is last. These are genuine tests of Python planning behavior, **not successful network packets**. Physical classification uses synthetic sysfs fixtures. Root command construction tests verify order and variable handling; kernel credential/mount behavior remains untested locally.
+[Actions run 46121184071](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46121184071), implementation commit **e85fb18f8b068119c92722955a75924471c6a2d7**, independent Ubuntu 24.04 ephemeral VM: both jobs PASS. Exact sanitized cases and provenance: [ci-evidence.json](docs/ci-evidence.json).
 
-## Synthetic kernel lab
+19 PASS cases exercise actual namespaces/netfilter/packets: empty guard, direct TCP/UDP with host VPN default, forbidden interface, revocation TCP/UDP, unreachable default and terminal-rule fallback; real UFW denies without grant, grants/deletes/idempotence, guard retained across reload, direct traffic after reload, forbidden VPN under reload/disable; runtime route/guard JSON; actual UID/GID/groups, all capability sets zero, NoNewPrivs and private synthetic Unix-broker mask.
 
-Local execution: BLOCKED (requires root/unshare/nft permissions); not attempted through a sandbox bypass. `scripts/vm-kernel-test.sh --disposable-vm` prepares a private net/mount/PID lab with synthetic direct/VPN veth and local TCP/UDP servers, no internet. Hosted Actions job may supply independent evidence; record its actual result separately. UFW, real DNS resolution, hardware, MAX and desktop acceptance remain NOT RUN even if this lab passes.
+The topology uses synthetic veth and documentation-address local servers. UFW config/defaults are copied and bind-mounted privately; original host UFW files are not written. The runtime inspector probe explicitly stubs only UFW status; separate subsequent packet/lifecycle cases run actual UFW. UDP/53 echo proves transport, not real resolver correctness. There is no real VPN client, physical hardware, MAX or Plasma in this lab.
 
-## Mandatory real system matrix
+Unit engine subprocesses, sysfs fixtures and in-process bus/Polkit are mocked. These prove Python validation/planning/API wiring, not real authorization/network success. Restart selection is unit-tested; actual MAX restart and detached-helper behavior are NOT RUN.
+
+## Failures found and corrected (retained evidence)
+
+| Run / checkpoint | Actual result | Correction and later evidence |
+|---|---|---|
+| 46120017486 | FAIL before packet probes: inherited sysfs did not expose newly created netns interface | Lab uses netlink ifindex; later packet tests PASS |
+| 46120187721 | 8 PASS / 1 FAIL: no-uplink test retained a valid direct /24 | Remove connected prefix to match real flush-to-unreachable behavior; later PASS |
+| 46120757483 | Network probes PASS, inspector FAIL on iface_index JSON names | Strict name-to-kernel-index normalization + regression test; later inspector PASS |
+| 46121017228 | UFW deny/grant/idempotence PASS; deletion command FAIL | Fixed `ufw route delete allow` ordering, refuse initial foreign grants; all final 19 PASS |
+
+No failed result was labelled successful. Earlier successful kernel run 46120474718 (d112861) had ten cases; final run supersedes it with expanded checks.
+
+## Mandatory actual-system acceptance
 
 | Scenario group | Status |
 |---|---|
-| Physical Wi-Fi only, Ethernet only, both, priority failover | BLOCKED |
-| VPN on/off/reconnect/new unknown VPN | BLOCKED |
-| DHCP, IP/gateway/Wi-Fi changes, direct link loss | BLOCKED |
-| IPv4, IPv6, real DNS, real TCP/UDP and continuous established flows | BLOCKED |
-| System/local proxies and known/custom Unix networking brokers | BLOCKED |
-| UFW reload/restart/disable, FORWARD established ordering | BLOCKED |
-| NetworkManager restart; daemon SIGTERM/SIGKILL; GUI crash | BLOCKED |
-| Reboot, suspend/resume, actual tray/autostart/Wayland/X11 | NOT RUN |
-| MAX real main/children/socket tuples/menu/URL/single-instance/update | BLOCKED |
-| Reinstall/update/rollback/full uninstall/foreign rules preservation | NOT RUN |
-| Polkit denied/inactive/other UID; root capability and sandbox checks | BLOCKED |
-| Packet capture of transition windows on physical+VPN interfaces | BLOCKED |
-| Ubuntu 24.04 runtime compatibility | NOT RUN |
+| Physical Wi-Fi only / Ethernet only / both / priority failover | BLOCKED |
+| Real VPN on/off/reconnect/new interface; host routing preserved | BLOCKED |
+| DHCP/IP/gateway/Wi-Fi change; direct loss; transition captures | BLOCKED |
+| Real IPv4/IPv6/DNS/NSS/TCP/UDP and continuous established flows | BLOCKED |
+| Actual system/local proxies, portals and custom Unix brokers | BLOCKED |
+| Working host UFW/VPN/Docker coexistence, reload/disable timing | BLOCKED |
+| NetworkManager restart, daemon SIGTERM/SIGKILL, GUI crash | BLOCKED |
+| Reboot/suspend/resume, native Wayland/X11/tray/autostart | NOT RUN |
+| MAX main/children/socket tuples/menu/URL/single-instance/update/restart | BLOCKED |
+| Reinstall/update/rollback/full removal/foreign resource preservation | NOT RUN |
+| Live Polkit denied/inactive/other UID, actual native app sandbox | BLOCKED |
+| Ubuntu 24.04 full desktop/hardware compatibility | NOT RUN; hosted Python/Qt offscreen/packet tests PASS only |
 
-Expected evidence and safe VM instructions are in docs/TESTING.md. No stable product or actual MAX isolation claim is made.
-
-Hosted CI checkpoint (run 46120017486): synthetic kernel lab FAIL before packet probes due to inherited sysfs view after netns creation; fix uses `ip -j link` for ifindex. This was a real harness failure, not a successful isolation test. nft check/create and isolated topology setup did complete before failure. Current suite has 20 PASS including guarded menu activation; enrollment no longer replaces existing launchers before a protected process is observed. Follow-up CI pending.
-
-Follow-up hosted run 46120187721: build/package/offscreen job PASS; synthetic lab 8 PASS, 1 FAIL. Failure was an invalid no-uplink test setup: a more-specific direct /24 to the test server remained after deleting only the default, so the server legitimately remained reachable without main-table fallback. The corrected case removes that prefix, matching Engine.reconcile's flush-to-unreachable no-uplink behavior. The FAIL is retained here; corrected result pending. Added real in-process D-Bus decorator/API simulation (mocked bus/Polkit/network effects) and strict DNS JSON-type checks: latest 23 local tests PASS. Added synthetic root-child capability/broker mask test for the next hosted run.
-
-## Verified hosted kernel evidence
-
-[Actions run 46120474718](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46120474718), commit **d112861**, Ubuntu 24.04 ephemeral runner: **both jobs PASS**. Test/build/package/offscreen job passed, as did all **10 synthetic kernel checks**: empty guard, direct TCP with host VPN default, direct UDP/53 transport, absent endpoint control, forbidden-interface drop, TCP and UDP revocation, unreachable-default no-uplink, terminal-rule empty-table no-fallback, and actual UID/GID/groups/all capability sets/NoNewPrivs plus private synthetic broker masking. The two earlier harness FAILs above remain recorded; these are corrected real packet/privilege results, not mocked success.
-
-This upgrades only the synthetic-kernel portion from BLOCKED to PASS in hosted CI. It does **not** certify real UFW lifecycle, physical Wi-Fi/Ethernet classification/failover, actual DNS/NSS broker integration, real MAX or Plasma. Local sandbox root checks remain BLOCKED. Subsequent source adds user-only pidfd restart and authorized service-autostart GUI control; latest 23 local tests PASS, follow-up CI required before release.
-
-Added a hosted lab assertion for the daemon's actual route/guard JSON inspector against the real synthetic kernel topology. Only the UFW status response is explicitly stubbed; this remains no evidence of real UFW integration. Result pending the next run. GUI app restart uses unprivileged pidfd/SIGTERM with identity validation; selection has a negative unit test, real application restart remains NOT RUN.
-
-Hosted run 46120757483 exposed an actual diagnostics compatibility bug: all real network/capability probes passed, but nft's iface_index JSON rendering produced an interface name, while the inspector expected only numeric elements. The inspector conservatively returned ERROR (no permissive launch). Added strict name-to-kernel-ifindex normalization and a regression test, preserving exact index allowlist comparison. This FAIL is retained; corrected CI result pending. Latest local suite: 24 PASS.
-
-Extended the hosted lab to invoke real UFW against private bind-mounted copies of its configuration. The new cases cover scoped grant idempotence/deletion and guard preservation under reload/disable; no host UFW configuration is modified. Results pending. This will narrow the UFW testing gap without claiming physical/real-VPN/established-flow acceptance.
-
-Hosted real-UFW run 46121017228 found a real removal-command bug after deny/grant/idempotence probes PASS: UFW accepts `route delete allow ...`, while the helper emitted `delete route allow ...`. The failed command returned before deleting any rule, so uninstall would conservatively refuse. Fixed ordering, strengthened regression check, and made initial ownership checks refuse preexisting UFW rules referencing the reserved veth. Reload/disable cases did not run in this failed job; corrected CI pending.
+Safe VM procedures and expected evidence are in docs/TESTING.md. No stable-product or actual MAX isolation claim is made.

@@ -1,34 +1,42 @@
-# Project status
+# Project status — 2026-11-28
 
-Version: **0.1.0 experimental (not stable)**. Date: 2026-11-28.
-Current stage: source implementation 1–7 and local validation completed; stage 8 mandatory system acceptance BLOCKED/NOT RUN; stage 9 publication in progress.
+Version: **0.1.0 experimental prerelease; not stable**.
+Stage: implementation 0–7 and all available local/hosted checks complete; mandatory real desktop/hardware/MAX matrix BLOCKED/NOT RUN. Stage 9: public source and passing Actions published; release assets being finalized.
 
-Completed: read-only system/Click&Paste audit, full persistent specification, network policy/guard/UFW/NAT/IPv6 block/DNS-NSS/NM implementation, narrow D-Bus/Polkit service, protected user launch path/broker masking, native XDG/MAX discovery and reversible overrides, Qt GUI/tray/settings/diagnostics, install/update/remove scripts, DEB/self-extracting installer/SHA256, pinned Qt for 24.04, docs/license inventory, unit/source/package/GUI checks, hosted CI workflow and isolated kernel-lab script.
+## Completed components
 
-Changed components: src/{networking,firewall,daemon,launchers,gui}, config, systemd, polkit, packaging, assets, scripts, tests, docs, workflows. Actual Python package paths are under src/vpn_app_isolation.
+Typed Python package under src/vpn_app_isolation: namespace/veth engine, table 42760 and terminal unreachable routing, positive NM/sysfs uplink selection, scoped UFW route grants, retained nft guard/NAT, isolated IPv6 blocking, DNS/NSS, NM Dispatcher, systemd, sender-bound D-Bus/Polkit, permanent user/capability drop, known broker masks, XDG/MAX discovery, field-code launcher, guarded reversible overrides, desktop-user pidfd restart, Qt GUI/tray/settings/autostart, real runtime/process diagnostics and safe status-only export. Packaging: install/update/remove/rollback scripts, .run/DEB/SHA256, exact Qt wheel lock and third-party notices. Persistent docs and CI are present.
 
-Tests: 23 local unprivileged tests PASS; source Python/shell/XML/desktop checks PASS; real offscreen four-page GUI startup PASS with unavailable service shown honestly; DEB owner/mode/no-setuid checks PASS; source and .run dry-run PASS. `nft --check` BLOCKED by netlink permissions. No working host routes/firewall/system services/launchers changed. Existing MAX/Amnezia/Docker/namespace preserved. Raw evidence is ignored .local/audit only.
+Enrollment preserves the old desktop launcher. Menu activation requires observed protected processes and ACTIVE runtime checks. No existing MAX installation, launcher, isolation, VPN, Click&Paste or working host network configuration was changed during development.
 
-Known gaps: live root/D-Bus/Polkit/UFW/kernel/physical/VPN/MAX testing pending; stage implementation is not acceptance. One UID/shared policy; unsupported packaging backends; manual binary bypass/remaining IPC; restart is limited to identified process trees; no automatic interrupted-creation repair; service-autostart toggle uses fixed authorized D-Bus/systemctl operations; full removal of user preferences remains manual. See SECURITY.md, ROADMAP.md and TEST_REPORT.md.
+## Verification
 
-Artifacts (ignored dist): VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run; vpn-app-isolation_0.1.0_amd64.deb; SHA256SUMS. Root install/upgrade/removal has NOT RUN. Backups/rollback are code-reviewed, not system-certified.
+- **24 local tests PASS**, 30 Python files plus shell/XML/desktop/credential checks PASS.
+- Real four-page offscreen GUI PASS; bundled Qt from staged DEB imports and renders all four pages on Ubuntu 26.04. Missing service is shown as ERROR.
+- `.run`/DEB build, root ownership/0644–0755/no-setuid archive checks, checksum verification and read-only installer modes PASS.
+- **CI commit e85fb18f8b068119c92722955a75924471c6a2d7 verified PASS**, both jobs: https://github.com/Kerim09/vpn-app-isolation/actions/runs/46121184071.
+- **19 real synthetic kernel/UFW/helper checks PASS** on independent Ubuntu 24.04 hosted VM: TCP/UDP, wrong egress/revocation/no-fallback, actual UFW grant/add/delete/idempotence/reload/disable, runtime JSON inspector, permanent credentials/capabilities and private broker mask. Exact sanitized evidence: docs/ci-evidence.json.
+- Root execution/netlink inspection on owner's working host remains BLOCKED and was not bypassed. Real MAX/physical links/native Plasma/real VPN transitions/packet capture/reboot/suspend/install rollback acceptance remain BLOCKED/NOT RUN. See TEST_REPORT.md.
 
-Next concrete step: scan/stage/commit, create Kerim09/vpn-app-isolation, push main, inspect independent CI and fix failures, publish **prerelease** only. Then run prepared VM acceptance matrix before any MAX migration.
+## Known limitations / unfinished product work
 
-Continue commands:
+One enrolled UID/shared policy namespace. No per-app namespace/multiple users, mandatory manual-binary enforcement, dedicated Flatpak/Snap/AppImage backend or automatic interrupted-creation repair. Process restart covers the observed tree, uses SIGTERM only and refuses identity changes; detached helpers may require manual close. Custom IPC/compositor/router-VPN boundaries remain. Removal retains private recovery state/preferences, and customized user XDG paths may need manual restoration. Real host UFW/VPN kill-switch/rp_filter compatibility requires the VM matrix.
+
+## Artifacts and GitHub
+
+Local ignored dist/: VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run, vpn-app-isolation_0.1.0_amd64.deb, SHA256SUMS. Rebuild after final documentation commit before publication. No root installation/update/removal was performed on the working host.
+
+Repository: https://github.com/Kerim09/vpn-app-isolation (PUBLIC, MIT, main, existing Kerim09 CLI authorization). Meaningful commits pushed without force/history rewrite. Raw diagnostics, logs, wheels, build and private settings remain ignored. Last verified implementation commit: **e85fb18**; next commit updates release evidence/documentation only.
+
+## Next concrete step / continuation
+
+Finalize passing CI/artifacts and publish v0.1.0 **prerelease**. Then provision a disposable Ubuntu 26.04/24.04 Plasma VM and run docs/TESTING.md mandatory matrix before migrating MAX or marking stable.
+
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 python3 scripts/check.py
 .venv/bin/python scripts/fetch-wheels.py
 python3 scripts/build.py
-# Separate disposable VM only:
+# Disposable VM only:
 sudo ./scripts/vm-kernel-test.sh --disposable-vm
 ```
-
-Git: local main, no history overwritten. GitHub identity verified Kerim09; repository publication pending. Last verified implementation checkpoint: 1004153 (17 tests); latest working tree adds GUI/packaging/security hardening, 23 tests PASS. Subsequent commit hashes and CI results will be appended after publication.
-
-Publication checkpoint: public repository created at https://github.com/Kerim09/vpn-app-isolation; main b788254 pushed without rewriting history. Actions run 46120017486 started. Synthetic kernel job initially FAIL in lab plumbing (inherited sysfs mount did not show interfaces created in new netns); changed lab ifindex discovery to netlink JSON. nft creation/check and topology setup had already executed successfully in that isolated runner before this lab error. Added guarded menu activation so enrollment preserves existing launchers until a real protected process is observed. Latest local suite: 20 PASS. CI recheck pending.
-
-Latest source checks: 22 PASS including bus API wiring/sender UID/Polkit-denial/schema simulation (no actual authorization/network effects). CI 46120187721 build+offscreen PASS, kernel lab 8 PASS/1 FAIL due remaining connected prefix in no-uplink harness; corrected to mimic actual route-table flush. Next run also tests private broker masking and effective/bounding capability drop in the independent lab. No real MAX/hardware/UFW acceptance inferred.
-
-Verified independent result: https://github.com/Kerim09/vpn-app-isolation/actions/runs/46120474718, source d112861, both jobs PASS, all 10 synthetic kernel/credential/broker checks PASS on Ubuntu 24.04. This is the last CI-verified commit; actual physical/UFW/MAX acceptance still BLOCKED. Added desktop-user pidfd restart (identity checks, SIGTERM only, no unrelated processes) and fixed-unit service-autostart Polkit method/GUI, with selection/API tests. Current local count 23 PASS. Publish after follow-up CI.

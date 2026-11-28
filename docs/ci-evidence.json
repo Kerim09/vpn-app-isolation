@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "run_url": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46121184071",
+  "commit": "e85fb18f8b068119c92722955a75924471c6a2d7",
+  "environment": "Ubuntu 24.04 ephemeral hosted runner; private net/mount/PID namespace and private UFW config",
+  "jobs": [
+    {
+      "name": "test-build",
+      "conclusion": "success"
+    },
+    {
+      "name": "synthetic-kernel-lab",
+      "conclusion": "success"
+    }
+  ],
+  "cases": [
+    {
+      "name": "empty allow set blocks TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "direct TCP despite host VPN default",
+      "status": "PASS"
+    },
+    {
+      "name": "direct UDP port 53 transport",
+      "status": "PASS"
+    },
+    {
+      "name": "runtime route/guard JSON inspector (UFW status stubbed)",
+      "status": "PASS"
+    },
+    {
+      "name": "unknown VPN destination through allowed physical route has no server",
+      "status": "PASS"
+    },
+    {
+      "name": "forbidden egress guard",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW denies without owned route grant",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW owned grant is idempotent",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW owned route grant allows direct TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW exact owned grant removal",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload retains independent guard",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload preserves direct TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW reload cannot allow forbidden VPN",
+      "status": "PASS"
+    },
+    {
+      "name": "UFW disable cannot allow forbidden VPN",
+      "status": "PASS"
+    },
+    {
+      "name": "guard revoke blocks TCP",
+      "status": "PASS"
+    },
+    {
+      "name": "guard revoke blocks UDP",
+      "status": "PASS"
+    },
+    {
+      "name": "unreachable default prevents main fallback",
+      "status": "PASS"
+    },
+    {
+      "name": "terminal policy prevents empty table fallback",
+      "status": "PASS"
+    },
+    {
+      "name": "permanent credentials/capabilities drop and private broker mask",
+      "status": "PASS"
+    }
+  ],
+  "limits": [
+    "Synthetic veth, not physical Wi-Fi/Ethernet",
+    "No real MAX/Plasma/VPN clients",
+    "No real-host firewall coexistence or transition timing certification",
+    "Inspector probe stubs UFW status; subsequent UFW packet/lifecycle tests use actual UFW"
+  ]
+}
