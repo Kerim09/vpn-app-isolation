@@ -31,19 +31,19 @@ class IsolationError(RuntimeError):
 
 
 def interface_name(value: str) -> str:
-    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,15}", value) or value.startswith("-"):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,15}", value) or value.startswith("-"):
         raise IsolationError("Invalid interface name")
     return value
 
 
 def app_id(value: str) -> str:
-    if not re.fullmatch(r"[a-f0-9]{24}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{24}", value):
         raise IsolationError("Invalid application identifier")
     return value
 
 
 def public_dns(values: list[str]) -> list[str]:
-    if not 1 <= len(values) <= 3:
+    if not isinstance(values, list) or not 1 <= len(values) <= 3 or any(not isinstance(v, str) for v in values):
         raise IsolationError("Choose 1 to 3 public IPv4 DNS servers")
     for value in values:
         try:
@@ -87,7 +87,7 @@ def atomic_json(path: Path, value: Any, mode: int = 0o600) -> None:
 
 def load_config(path: Path = CONFIG) -> dict[str, Any]:
     value = json.loads(path.read_text())
-    if set(value) != {"schema", "dns", "interfaces", "prefer", "log_level"} or value["schema"] != 1:
+    if not isinstance(value, dict) or set(value) != {"schema", "dns", "interfaces", "prefer", "log_level"} or value["schema"] != 1:
         raise IsolationError("Unsupported configuration schema")
     public_dns(value["dns"])
     if not isinstance(value["interfaces"], list) or len(value["interfaces"]) > 32:

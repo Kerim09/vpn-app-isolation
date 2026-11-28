@@ -54,6 +54,6 @@ def inspect(engine: Engine, uid: int, execute: Callable[..., str] = run) -> dict
 def anonymize(status: dict[str, Any]) -> dict[str, Any]:
     """Allowlist export; no routes, addresses, PIDs, application paths or logs."""
     return {"schema": 1, "version": "0.1.0", "state": status.get("state", "UNKNOWN"),
-            "checks": {key: bool(value) for key, value in status.get("checks", {}).items()},
+            "checks": {key: bool(value) for key, value in status.get("checks", {}).items() if key in {"guard", "namespace", "policy", "ufw", "forwarding", "allow_set", "route"}},
             "system_acceptance": status.get("system_acceptance", "NOT RUN"),
             "last_test": status.get("last_test", "NOT RUN")}

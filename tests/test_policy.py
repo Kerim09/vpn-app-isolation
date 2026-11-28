@@ -98,3 +98,9 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(calls[-1][1]['data'], guard_update(up))
         self.assertTrue(any('unreachable' in x[0] for x in calls))
         self.assertTrue(any('allow' in x[0] for x in calls))
+
+class StrictSchemaTests(unittest.TestCase):
+    def test_dns_rejects_wrong_json_types(self):
+        for value in ['9.9.9.9', {'9.9.9.9':True}, [9], None]:
+            with self.assertRaises(IsolationError):
+                public_dns(value)

@@ -7,7 +7,7 @@ Completed: read-only system/Click&Paste audit, full persistent specification, ne
 
 Changed components: src/{networking,firewall,daemon,launchers,gui}, config, systemd, polkit, packaging, assets, scripts, tests, docs, workflows. Actual Python package paths are under src/vpn_app_isolation.
 
-Tests: 20 local unprivileged tests PASS; source Python/shell/XML/desktop checks PASS; real offscreen four-page GUI startup PASS with unavailable service shown honestly; DEB owner/mode/no-setuid checks PASS; source and .run dry-run PASS. `nft --check` BLOCKED by netlink permissions. No working host routes/firewall/system services/launchers changed. Existing MAX/Amnezia/Docker/namespace preserved. Raw evidence is ignored .local/audit only.
+Tests: 22 local unprivileged tests PASS; source Python/shell/XML/desktop checks PASS; real offscreen four-page GUI startup PASS with unavailable service shown honestly; DEB owner/mode/no-setuid checks PASS; source and .run dry-run PASS. `nft --check` BLOCKED by netlink permissions. No working host routes/firewall/system services/launchers changed. Existing MAX/Amnezia/Docker/namespace preserved. Raw evidence is ignored .local/audit only.
 
 Known gaps: live root/D-Bus/Polkit/UFW/kernel/physical/VPN/MAX testing pending; stage implementation is not acceptance. One UID/shared policy; unsupported packaging backends; manual binary bypass/remaining IPC; no automatic app restart; no automatic interrupted-creation repair; service-autostart toggle is documented command guidance; full removal of user preferences remains manual. See SECURITY.md, ROADMAP.md and TEST_REPORT.md.
 
@@ -25,6 +25,8 @@ python3 scripts/build.py
 sudo ./scripts/vm-kernel-test.sh --disposable-vm
 ```
 
-Git: local main, no history overwritten. GitHub identity verified Kerim09; repository publication pending. Last verified implementation checkpoint: 1004153 (17 tests); latest working tree adds GUI/packaging/security hardening, 20 tests PASS. Subsequent commit hashes and CI results will be appended after publication.
+Git: local main, no history overwritten. GitHub identity verified Kerim09; repository publication pending. Last verified implementation checkpoint: 1004153 (17 tests); latest working tree adds GUI/packaging/security hardening, 22 tests PASS. Subsequent commit hashes and CI results will be appended after publication.
 
 Publication checkpoint: public repository created at https://github.com/Kerim09/vpn-app-isolation; main b788254 pushed without rewriting history. Actions run 46120017486 started. Synthetic kernel job initially FAIL in lab plumbing (inherited sysfs mount did not show interfaces created in new netns); changed lab ifindex discovery to netlink JSON. nft creation/check and topology setup had already executed successfully in that isolated runner before this lab error. Added guarded menu activation so enrollment preserves existing launchers until a real protected process is observed. Latest local suite: 20 PASS. CI recheck pending.
+
+Latest source checks: 22 PASS including bus API wiring/sender UID/Polkit-denial/schema simulation (no actual authorization/network effects). CI 46120187721 build+offscreen PASS, kernel lab 8 PASS/1 FAIL due remaining connected prefix in no-uplink harness; corrected to mimic actual route-table flush. Next run also tests private broker masking and effective/bounding capability drop in the independent lab. No real MAX/hardware/UFW acceptance inferred.

@@ -15,23 +15,25 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Build and GUI prerequisites (ephemeral runner only)
         run: |
           sudo apt-get update
-          sudo apt-get install -y desktop-file-utils libegl1 libopengl0
+          sudo apt-get install -y desktop-file-utils libegl1 libopengl0 python3-dbus python3-gi
           python -m pip install --requirement requirements-dev.txt
       - name: Source checks and unit tests
         run: |
           python scripts/check.py
-          PYTHONPATH=src python -m unittest discover -s tests -v
+          PYTHONPATH=src /usr/bin/python3 -m unittest discover -s tests -v
       - name: Build exact artifacts
         run: |
           python scripts/fetch-wheels.py
           python scripts/build.py
-          PYTHONPATH=src python -m unittest discover -s tests -v
+          PYTHONPATH=src /usr/bin/python3 -m unittest discover -s tests -v
           cd dist
           sha256sum -c SHA256SUMS
           ./VPN-App-Isolation-0.1.0-Linux-x86_64-installer.run --dry-run
@@ -54,6 +56,8 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Lab dependencies (ephemeral runner only)
         run: |
           sudo apt-get update

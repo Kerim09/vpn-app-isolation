@@ -26,6 +26,12 @@ def validate_app(value: dict[str, Any], uid: int) -> dict[str, Any]:
     if not executable.is_absolute() or not executable.is_file() or not os.access(executable, os.X_OK):
         raise IsolationError("Executable must be an absolute installed regular file")
     resolved = executable.resolve()
+    if resolved.name in {"flatpak", "snap", "sudo", "pkexec", "env"} or ".appimage" in resolved.name.lower() or resolved.is_relative_to("/snap"):
+        raise IsolationError("This packaging/wrapper backend is not supported")
+    with resolved.open("rb") as stream:
+        header = stream.read(12)
+    if header.startswith(b"\x7fELF") and header[8:10] == b"AI":
+        raise IsolationError("AppImage requires a verified dedicated backend")
     home = Path(pwd.getpwuid(uid).pw_dir)
     if not any(resolved.is_relative_to(root) for root in [Path("/usr"), Path("/opt"), home]):
         raise IsolationError("Executable outside supported application locations")

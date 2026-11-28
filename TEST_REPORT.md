@@ -8,7 +8,7 @@ Statuses are PASS / FAIL / BLOCKED / NOT RUN. Configuration/code existence is no
 |---|---|---|
 | Read-only audit | PASS | Ubuntu 26.04, Plasma 6.6.7, NM 1.54.3; links/routes/rules/netns/resolved/process/package listing; raw reports ignored under .local/audit, 0600 |
 | Existing environment preservation | PASS | No host networking, existing namespace, MAX overrides, AmneziaVPN or Click&Paste modifications performed |
-| 20 unit/package tests | PASS | `PYTHONPATH=src python3 -m unittest discover -s tests -v`; validation, field codes, restore, export, failure revocation, command ordering, physical classification, DEB modes |
+| 22 unit/package tests | PASS | `PYTHONPATH=src python3 -m unittest discover -s tests -v`; validation, field codes, restore, export, failure revocation, command ordering, physical classification, DEB modes |
 | Python/shell/XML/desktop checks | PASS | `python3 scripts/check.py`; tracked credential scan included; new files rescanned before publication |
 | GUI offscreen startup | PASS | Four real Qt pages constructed; MAX discovery; unavailable service reported ERROR, not protected; screenshot retained privately |
 | Installer/package build | PASS | dpkg-deb build, exact named .run, SHA256SUMS, archive payload verification; no root installation |
@@ -48,3 +48,5 @@ Local execution: BLOCKED (requires root/unshare/nft permissions); not attempted 
 Expected evidence and safe VM instructions are in docs/TESTING.md. No stable product or actual MAX isolation claim is made.
 
 Hosted CI checkpoint (run 46120017486): synthetic kernel lab FAIL before packet probes due to inherited sysfs view after netns creation; fix uses `ip -j link` for ifindex. This was a real harness failure, not a successful isolation test. nft check/create and isolated topology setup did complete before failure. Current suite has 20 PASS including guarded menu activation; enrollment no longer replaces existing launchers before a protected process is observed. Follow-up CI pending.
+
+Follow-up hosted run 46120187721: build/package/offscreen job PASS; synthetic lab 8 PASS, 1 FAIL. Failure was an invalid no-uplink test setup: a more-specific direct /24 to the test server remained after deleting only the default, so the server legitimately remained reachable without main-table fallback. The corrected case removes that prefix, matching Engine.reconcile's flush-to-unreachable no-uplink behavior. The FAIL is retained here; corrected result pending. Added real in-process D-Bus decorator/API simulation (mocked bus/Polkit/network effects) and strict DNS JSON-type checks: latest 22 local tests PASS. Added synthetic root-child capability/broker mask test for the next hosted run.

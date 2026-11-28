@@ -85,11 +85,47 @@ except OSError: sys.exit(1)
         probe('guard revoke blocks TCP',allowed=False)
         probe('guard revoke blocks UDP',allowed=False,udp=True)
         run(['/usr/sbin/ip','route','delete','default','table',TABLE,'metric','100'])
+        # Remove the connected test-server prefix as a real no-uplink
+        # reconciliation does; otherwise that direct /24 legitimately stays reachable.
+        run(['/usr/sbin/ip','route','delete','198.51.100.0/24','table',TABLE])
+        run(['/usr/sbin/ip','route','delete','203.0.113.0/24','table',TABLE])
         run(['/usr/sbin/nft','-f','-'],data=guard_update(up))
         probe('unreachable default prevents main fallback',allowed=False)
         # Force rule 100 table to be empty; terminal rule 101 still blocks.
         run(['/usr/sbin/ip','route','flush','table',TABLE])
         probe('terminal policy prevents empty table fallback',allowed=False)
+        # Credential and known Unix broker isolation on the same disposable runner.
+        import pwd
+        import socket
+        import stat
+        from vpn_app_isolation.daemon.enter import expected_prefix
+        users = [u for u in pwd.getpwall() if 1000 <= u.pw_uid < 65534]
+        if not users:
+            raise RuntimeError('No regular VM user for credential test')
+        user = users[0]
+        Path('/run/dbus').mkdir(exist_ok=True)
+        broker = socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+        broker.bind('/run/dbus/system_bus_socket')
+        broker.listen()
+        probe_code = '''import os,socket,sys
+status=dict(line.split(":",1) for line in open("/proc/self/status") if ":" in line)
+assert all(int(status[k].strip(),16)==0 for k in ["CapInh","CapPrm","CapEff","CapBnd","CapAmb"])
+assert status["NoNewPrivs"].strip()=="1"
+assert os.getuid()!=0 and os.getgid()!=0 and os.getgroups()==[]
+s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+try:
+ s.connect("/run/dbus/system_bus_socket");sys.exit(1)
+except OSError: pass
+'''
+        arguments = [str(user.pw_uid),*expected_prefix(user.pw_uid,user.pw_gid),'/usr/bin/python3','-I','-c',probe_code]
+        enter_code = 'import sys;sys.path.insert(0,'+repr(str(root/'src'))+');sys.argv=["vai-enter",*'+repr(arguments)+'];from vpn_app_isolation.daemon.enter import main;main()'
+        child = subprocess.run(['/usr/sbin/ip','netns','exec',NS,'/usr/bin/python3','-I','-c',enter_code],capture_output=True,text=True)
+        isolated = child.returncode == 0 and stat.S_ISSOCK(Path('/run/dbus/system_bus_socket').stat().st_mode)
+        results.append({'name':'permanent credentials/capabilities drop and private broker mask','status':'PASS' if isolated else 'FAIL'})
+        print(results[-1],flush=True)
+        if not isolated:
+            print(child.stderr,flush=True)
+        broker.close()
         print(json.dumps({'type':'synthetic-kernel-lab','checks':results,'ufw':'NOT RUN','MAX':'NOT RUN','physical_hardware':'NOT RUN'},indent=2))
         if any(item['status']=='FAIL' for item in results):
             raise SystemExit(1)

@@ -1,0 +1,76 @@
+"""In-process bus API tests with all authorization/network/launch effects mocked.
+No bus messages, root operations or host networking changes occur.
+"""
+from dataclasses import asdict
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+from vpn_app_isolation.launchers.desktop import Application
+
+try:
+    import dbus
+    import dbus.service
+    from gi.repository import GLib
+except ImportError:
+    dbus = None
+
+
+@unittest.skipIf(dbus is None, 'distro python3-dbus/gi required for API simulation')
+class ServiceTests(unittest.TestCase):
+    def test_sender_binding_polkit_denial_and_launch_schema(self):
+        from vpn_app_isolation.daemon import service
+        config = {'schema':1,'dns':['9.9.9.9'],'interfaces':[],'prefer':'metric','log_level':'INFO'}
+        bus = Mock()
+        bus.get_unix_user.return_value = 1000
+        authority = Mock()
+        authority.CheckAuthorization.return_value = (True,False,{})
+        exported = []
+        def capture(instance,*args,**kwargs):
+            exported.append(instance)
+        fake_engine = Mock()
+        fake_engine.last_error = None
+        fake_engine.marker.exists.return_value = False
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            with (patch.object(service,'STATE',root),
+                  patch.object(service,'load_config',return_value=config),
+                  patch.object(service,'Engine',return_value=fake_engine),
+                  patch.object(service,'discover',return_value=([],[])),
+                  patch.object(service,'inspect',side_effect=lambda *x: {'state':'BLOCKED','checks':{},'processes':[]}),
+                  patch.object(service,'launch',return_value=SimpleNamespace(pid=12345)) as mocked_launch,
+                  patch('vpn_app_isolation.daemon.launch.pwd.getpwuid',return_value=SimpleNamespace(pw_dir=name,pw_gid=1000,pw_name='test')),
+                  patch.object(service.os,'geteuid',return_value=0),
+                  patch.object(service.os,'umask'),
+                  patch.object(dbus,'SystemBus',return_value=bus),
+                  patch.object(dbus,'Interface',return_value=authority),
+                  patch.object(dbus.service,'BusName',return_value=Mock()),
+                  patch.object(dbus.service.Object,'__init__',capture),
+                  patch.object(GLib,'MainLoop',return_value=Mock()),
+                  patch.object(GLib,'unix_signal_add'),
+                  patch.object(GLib,'timeout_add_seconds')):
+                service.main()
+                self.assertEqual(len(exported),1)
+                api = exported[0]
+                self.assertEqual(api.Status(sender=':1.42').count('UNCONFIGURED'),1)
+                app = Application('a'*24,'Test','/usr/bin/true',[],{},'','','','manual',True,'')
+                import json
+                api.Register(json.dumps(asdict(app)),sender=':1.42')
+                self.assertTrue((root/'applications.json').exists())
+                bus.get_unix_user.return_value = 1001
+                with self.assertRaises(dbus.DBusException):
+                    api.Remove(app.id,sender=':1.43')
+                bus.get_unix_user.return_value = 1000
+                authority.CheckAuthorization.return_value = (False,False,{})
+                with self.assertRaises(dbus.DBusException):
+                    api.Remove(app.id,sender=':1.42')
+                authority.CheckAuthorization.return_value = (True,False,{})
+                with self.assertRaises(dbus.DBusException):
+                    api.Launch(json.dumps({'id':app.id,'files':[],'session':{},'root_command':'forbidden'}),sender=':1.42')
+                mocked_launch.assert_not_called()
+                result = api.Launch(json.dumps({'id':app.id,'files':[],'session':{}}),sender=':1.42')
+                self.assertEqual(result,12345)
+                self.assertEqual(mocked_launch.call_args.args[1],1000)
+                self.assertEqual(authority.CheckAuthorization.call_args.args[0][0],'system-bus-name')
