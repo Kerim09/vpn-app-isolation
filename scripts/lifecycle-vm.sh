@@ -1,0 +1,37 @@
+#!/bin/bash
+# Actual booted systemd container, only on the separate ephemeral CI VM.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+[[ "${1:-}" == --ephemeral-ci && "${GITHUB_ACTIONS:-}" == true && "$EUID" == 0 ]] || { echo 'BLOCKED: --ephemeral-ci on disposable GitHub VM only'; exit 2; }
+vai_source=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+vai_lab=$(mktemp -d /var/tmp/vai-lifecycle.XXXXXXXX)
+# Never use/remove a caller-specified rootfs. Namespace/container exit severs all
+# networking; this temporary tree contains no host configuration bind mounts.
+trap 'rm -rf -- "$vai_lab"' EXIT
+mkdir -m 0700 "$vai_lab/root" "$vai_lab/report"
+debootstrap --variant=minbase --include=systemd-sysv,dbus,ca-certificates noble "$vai_lab/root" https://archive.ubuntu.com/ubuntu > "$vai_lab/bootstrap.log" 2>&1 || { tail -20 "$vai_lab/bootstrap.log"; exit 1; }
+printf '#!/bin/sh\nexit 101\n' > "$vai_lab/root/usr/sbin/policy-rc.d"
+chmod 755 "$vai_lab/root/usr/sbin/policy-rc.d"
+printf 'deb https://archive.ubuntu.com/ubuntu noble main universe\ndeb https://archive.ubuntu.com/ubuntu noble-updates main universe\n' > "$vai_lab/root/etc/apt/sources.list"
+systemd-nspawn --quiet --register=no -D "$vai_lab/root" /bin/sh -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 python3-dbus python3-gi iproute2 nftables ufw network-manager policykit-1 util-linux desktop-file-utils libegl1 libopengl0' > "$vai_lab/apt.log" 2>&1 || { tail -30 "$vai_lab/apt.log"; exit 1; }
+# Dependency staging above uses the ephemeral runner's network; the booted test
+# container below has its own network and receives no host network devices.
+rm "$vai_lab/root/usr/sbin/policy-rc.d"
+cat > "$vai_lab/root/etc/systemd/system/vai-acceptance.service" <<'UNIT'
+[Unit]
+After=dbus.service network.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/source/scripts/installed_lab.py
+TimeoutStartSec=540
+[Install]
+WantedBy=multi-user.target
+UNIT
+mkdir -p "$vai_lab/root/etc/systemd/system/multi-user.target.wants"
+ln -s ../vai-acceptance.service "$vai_lab/root/etc/systemd/system/multi-user.target.wants/vai-acceptance.service"
+# --private-network gives CAP_NET_ADMIN only inside the new network namespace.
+# Do not mount the owner's /etc, /run, /var/lib or service sockets into it.
+timeout 600 systemd-nspawn --quiet --boot --register=no --private-network --machine=vai-acceptance -D "$vai_lab/root" --bind-ro="$vai_source:/opt/source" --bind-ro="$vai_source/.local/lifecycle-artifacts:/opt/artifacts" --bind="$vai_lab/report:/report" > "$vai_lab/boot.log" 2>&1 || { tail -50 "$vai_lab/boot.log"; exit 1; }
+[[ -f "$vai_lab/report/result.json" ]] || { tail -60 "$vai_lab/boot.log"; exit 1; }
+cat "$vai_lab/report/result.json"
+/usr/bin/python3 -c 'import json,sys; d=json.load(open(sys.argv[1]));sys.exit(0 if d["checks"] and all(c["status"]=="PASS" for c in d["checks"]) else 1)' "$vai_lab/report/result.json"

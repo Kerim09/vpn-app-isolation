@@ -65,3 +65,34 @@ jobs:
           sudo apt-get install -y iproute2 nftables ufw
       - name: Private namespace integration lab
         run: sudo ./scripts/vm-kernel-test.sh --disposable-vm
+
+  installed-lifecycle:
+    needs: test-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: vpn-app-isolation-experimental
+          path: .local/lifecycle-artifacts
+      - name: Verified previous installer for upgrade and rollback
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.1 --repo Kerim09/vpn-app-isolation --pattern 'VPN-App-Isolation-0.1.1-Linux-x86_64-installer.run' --dir .local/lifecycle-artifacts
+          python3 - <<'PYVERIFY'
+          import hashlib,json
+          from pathlib import Path
+          evidence=json.loads(Path('docs/release-evidence-0.1.1.json').read_text())
+          for asset in evidence['assets']:
+              if asset['name'].endswith('.run'):
+                  assert hashlib.sha256((Path('.local/lifecycle-artifacts')/asset['name']).read_bytes()).hexdigest()==asset['sha256']
+          PYVERIFY
+      - name: Isolated booted systemd container
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debootstrap systemd-container
+          sudo env GITHUB_ACTIONS=true ./scripts/lifecycle-vm.sh --ephemeral-ci

@@ -20,7 +20,7 @@ for path in files:
                     errors.append(f'{path.relative_to(root)}: shell=True prohibited')
     except (SyntaxError,UnicodeError) as exc:
         errors.append(str(exc))
-for path in list(root.glob('*.sh')) + list((root/'systemd').glob('*.sh')) + list((root/'packaging').glob('*.sh')) + [root/'systemd/90-vpn-app-isolation'] + [root/'packaging'/name for name in ['prerm','postinst','postrm']]:
+for path in list(root.glob('*.sh')) + list((root/'scripts').glob('*.sh')) + list((root/'systemd').glob('*.sh')) + list((root/'packaging').glob('*.sh')) + [root/'systemd/90-vpn-app-isolation'] + [root/'packaging'/name for name in ['prerm','postinst','postrm']]:
     proc = subprocess.run(['/bin/bash','-n',str(path)],capture_output=True,text=True)
     if proc.returncode:
         errors.append(path.name+': shell syntax failed')
