@@ -77,6 +77,26 @@ except OSError: sys.exit(1)
         run(['/usr/sbin/nft','-f','-'],data=guard_update(up))
         probe('direct TCP despite host VPN default',allowed=True)
         probe('direct UDP port 53 transport',allowed=True,udp=True)
+        # Real netlink JSON/routing inspector; ONLY UFW status is stubbed because
+        # this private topology deliberately does not touch /etc/ufw.
+        import tempfile
+        from vpn_app_isolation.networking.engine import Engine
+        from vpn_app_isolation.daemon.diagnostics import guard_fingerprint, inspect
+        with tempfile.TemporaryDirectory(prefix='vai-inspector-') as state:
+            engine = Engine(Path(state))
+            engine.active = up
+            guard = json.loads(run(['/usr/sbin/nft','-j','list','table','inet','vai_guard']))
+            engine.marker.write_text(json.dumps({'guard_fingerprint':guard_fingerprint(guard)}))
+            def inspector_execute(args,**kwargs):
+                if args == ['/usr/sbin/ufw','status']:
+                    return 'Status: active'  # Explicit simulation boundary.
+                return run(args,**kwargs)
+            health = inspect(engine,0,execute=inspector_execute)
+            verified = health['state']=='ACTIVE'
+            results.append({'name':'runtime route/guard JSON inspector (UFW status stubbed)','status':'PASS' if verified else 'FAIL'})
+            print(results[-1],flush=True)
+            if not verified:
+                print({'checks':health['checks'],'error':health['error']},flush=True)
         probe('unknown VPN destination through allowed physical route has no server',allowed=False,destination='203.0.113.1')
         # Deliberately select the forbidden interface in owned table. Guard must drop.
         run(['/usr/sbin/ip','route','add','203.0.113.0/24','dev','lab-tun','table',TABLE])
