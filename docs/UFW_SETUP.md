@@ -8,3 +8,26 @@
 4. При отказе связи на стенде использовать консоль и восстановить снимок VM. При отдельно утверждённом переносе на хост иметь локальную консоль и план отмены собственных UFW-изменений. Восстановление всего nftables/iptables ruleset поверх работающих служб недопустимо.
 
 The readiness procedure is gated on real coexistence evidence. The daemon neither enables UFW nor overrides other firewall policies. See [compatibility and residual limits](FIREWALL_COMPATIBILITY.md).
+
+## Проверяемая репетиция / disposable VM rehearsal
+
+На изолированном клоне из локальной консоли перед началом сделайте snapshot выключенной VM. После загрузки создайте приватную копию как администратор внутри VM. Команды сохраняют чувствительные данные только в госте.
+
+```bash
+umask 077
+vai_backup=$(mktemp -d /root/vai-ufw-rehearsal.XXXXXXXX)
+cp -a /etc/ufw "$vai_backup/ufw"
+```
+
+Сохраните файлы с разными именами и проверьте содержимое копии перед любыми изменениями:
+
+```bash
+cp -a /etc/default/ufw "$vai_backup/default-ufw"
+diff -qr /etc/ufw "$vai_backup/ufw"
+cmp /etc/default/ufw "$vai_backup/default-ufw"
+LC_ALL=C ufw status verbose > "$vai_backup/status"
+ufw show added > "$vai_backup/added"
+ufw --dry-run enable > "$vai_backup/dry-run"
+```
+
+Зафиксируйте положительные пробы связи для каждого затрагиваемого сервиса и отрицательные пробы утечки. Включение выполняет администратор гостя вручную только после сверки необходимых разрешений и доступности локальной консоли. Повторите пробы после включения, reload и отключения прямого uplink. При любой потере управления, изменении внешней политики или утечке остановите испытание и восстановите snapshot гостя. Для работающего хоста требуется отдельная согласованная процедура с журналом собственных изменений и проверкой конфликтов перед отменой. Автоматического включения и глобального восстановления правил нет.

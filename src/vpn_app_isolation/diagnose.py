@@ -78,7 +78,13 @@ def main() -> None:
                          ('guard', 'identity', 'namespace', 'policy', 'forwarding', 'route', 'allow_set')
                          if type(checks.get(key)) is bool},
               "offline": "experimental", "strict_max": "unavailable",
-              "managed_media_notifications_telemetry": "unavailable"}
+              "offline_graphical": {
+                  "weston_installed": Path("/usr/bin/weston").is_file(),
+                  "active_grants": "NOT OBSERVED", "camera": "BLOCKED",
+                  "microphone_modes": ["deny", "terminal-consent-1-to-120s"],
+                  "playback_modes": ["deny", "ALSA one-way PCM"],
+                  "notification_modes": ["deny", "expiring text"],
+                  "confirmed_linux_telemetry_rules": 0}}
     try:
         report['config_schema'] = json.loads(CONFIG.read_text()).get('schema')
     except (OSError, ValueError, AttributeError):

@@ -1,3 +1,17 @@
+# 0.2.2 · graphical sandbox evidence
+
+| Check | Result and scope |
+|---|---|
+| v0.2.1 checkpoint | PASS, tag 1710c40, documentation 621abf3 |
+| MAX static audit | PASS, installed 26.42.0 and eight files compared to the fingerprinted vendor DEB. Native Wayland QPA missing from packaged platforms directories |
+| Nested Wayland | PASS, real xdg-shell/shm client redrew repeatedly in Ubuntu 26.04 CI, private HOME, selected file, socket and device denials |
+| Notifications and playback | PASS, allowed message received by a real private D-Bus fixture with fixed identity and escaped text. Foreign replacement refused. Captured expected playback samples on a null sink with capture denied |
+| Microphone | PASS, real ALSA samples from a synthetic PulseAudio sine source, explicit refusal, manual revocation and expiry. Source-output disappeared while guest stayed alive and no new bytes reached the client |
+| KDE/physical acceptance | NOT RUN for 0.2.2. Real Wi-Fi/Ethernet, AmneziaVPN/AmneziaWG, Docker, LXC, Thunderbird, fresh login, reboot, suspend/resume, hardware camera/microphone, calls and native notifications remain mandatory |
+| Strict MAX / telemetry | BLOCKED. Verified online renderer isolation, camera grant/revoke and optional Linux network endpoints are pending |
+
+Development GUI/media cases passed on [5ce8b6f](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46601364018/job/142483223632). These use synthetic data only. Full historical evidence follows.
+
 # 0.2.1 stabilization evidence
 
 - PASS: 1000 synthetic status responses and 100 open/close cycles with Qt 6.10.2 offscreen and Python 3.14.4. RSS 80084 to peak 88768 KiB, threads 2 to 1 and descriptors 6 to 5 after exit. Queued work cancelled with a request in flight.

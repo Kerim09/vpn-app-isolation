@@ -37,3 +37,21 @@
 ### Повторная проверка / recheck
 
 Run `python3 scripts/check-max-package.py` as the desktop user. Exit 0 means the installed amd64 version and the seven selected files match this audit. Exit 1 requires review of a version or content change. Exit 2 means the comparison could not be completed. The check is a read-only snapshot of selected package components. It provides neither a signature check for the entire package nor a launch-time integrity guarantee. После обновления повторить аудит новых файлов, desktop-активации, процессов и разрешений до утверждения нового эталона.
+
+## 2026-12-01 · MAX 26.42.0 amd64
+
+В установленном пакете изменились главный ELF, max-service, crash reporter library и updater. Восемь выбранных файлов совпали с отдельной копией DEB из репозитория производителя. SHA-256 DEB по индексу APT и скачанным байтам — `b62182541c63e68e763fde49af4825b7946d182f95a219051b4bd07310d98c4e`. Текущие хеши отдельных файлов проверяет `python3 scripts/check-max-package.py`; таблица выше сохраняет исторические наблюдения для 26.41.1. На рабочей машине исполняемый файл MAX для аудита не запускался.
+
+Both the main application and max-service bundle Qt 6.11.0. Each platforms/ directory lists only libqxcb.so. Wayland integration libraries and shell plugins are present, but a packaged native Wayland QPA platform plugin was not found. qt.conf selects the bundled prefix. The desktop entry declares %U and D-Bus activation. MeStatisticModule names a navigation handler. These observations establish potential dependencies and measurement targets. They do not establish which events are sent. The Android fork remains at e7b0f18. Linux optional analytics destinations confirmed: **0**. [Android analysis](https://github.com/holzip/MAX-deep-analysis-of-the-messenger/tree/e7b0f180997f819540b91fa7ba24f202ffe8908d)
+
+| Функция | Проверяемый минимум для Linux | Что измерить в отдельной VM |
+|---|---|---|
+| Вход, сообщения, повторный вход | Интерфейс, DNS/TLS, приватное состояние | Тестовый аккаунт, повторный запуск, доставку и сетевые назначения |
+| Голосовые сообщения | Отдельный вход PCM и отправка | Появление и прекращение потока при записи, отказ и повторную отправку |
+| Аудиозвонок | Независимые вход/выход, двусторонняя сеть | Сигнализацию, UDP/TCP fallback, ICE/STUN/TURN, отзыв во время разговора |
+| Видеозвонок | Предыдущие ресурсы плюс выбранная камера | Видимость узлов, последний новый кадр после отзыва, отзыв при живом процессе |
+| Уведомления и фон | Служба собственного процесса, узкий Notify | Приём при закрытом окне и отказ подмены чужого уведомления |
+| Отправка и приём файлов | Копия выбранного файла, приватные загрузки | Отказ для соседних файлов и экспорт без перезаписи |
+| Обновления, статистика, crash reporting | Обязательность неизвестна | Раздельные idle, вход, сообщения и звонки с одной изменённой политикой и положительным контролем |
+
+Этот минимум — гипотезы для функциональных испытаний. Контент общих TLS-соединений, DoH, прямые IP и QUIC нельзя классифицировать по одному DNS-запросу. Внешние списки доменов Android в сетевой политике Linux не используются. The opt-in MAX vendor observation workflow extracts the hash-pinned DEB in a disposable Ubuntu VM and attempts an offline native Wayland launch without accounts or capture permissions. Only a fixed classification is reported.

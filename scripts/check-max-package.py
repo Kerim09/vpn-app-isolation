@@ -8,15 +8,16 @@ import stat
 import subprocess
 import sys
 
-VERSION = "26.41.1"
+VERSION = "26.42.0"
 # Relative to /usr/share. Do not discover files from an untrusted desktop entry.
 AUDITED = {
-    "max/bin/max": "27885d8b14c3625d2934b28548b0bd94f23a82700b03a7d91f261c90ecb1043e",
+    "max/bin/max": "2b0ca7925f1736e40cafc182e6245fea8333831951301563039266ae32475886",
     "max/bin/crashpad_handler": "0e6ca3ca09a4ea37f2fa3694519c15ff34a29d09916b83fa17f84d4fdccc39aa",
-    "max/bin/max-service/bin/max-service": "e6a819818f481b72a82092e665b5664c4e51356abd6b62f6228e032dfb561a79",
+    "max/bin/max-service/bin/max-service": "a99eb62b78fe56965d7b1fbba946a35957786081e5d3497c577793e58ca4fb72",
     "max/libexec/QtWebEngineProcess": "ad8aa47d354af99198ae6e537420219775a9aaa043137a441bb22c8bf5f93e8c",
-    "max/lib64/libtracer_crash_reporter.so": "f80d03fe69d86223ee9fad4a465b83989a2f86c3a38e96fc8df5d061ceb11578",
-    "max/lib64/libupdater_oneme.so": "7c4aaeeb3a37202ede29ee0fbe15f306504a3f136be3f8b279345b6552dfa688",
+    "max/lib64/libtracer_crash_reporter.so": "6bde7fbf73c76a192c41b8af6ed2e97769091483f5b16df144db6e771f4b66d5",
+    "max/lib64/libupdater_oneme.so": "10a4621f8b2e7b8d74c8000135108b138f1948ca44f0ff142d6d7f78faa98a27",
+    "max/plugins/platforms/libqxcb.so": "15bbccde8ff47b4396d0ec31c6cdf8e16af29648a4acb2f26f83290ea322ac11",
     "applications/max.desktop": "39551288804be8fe3bedd1a958d3e75bc4b08888fe3b611ca6c317e1a3e809dc",
 }
 

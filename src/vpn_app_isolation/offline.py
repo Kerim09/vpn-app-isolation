@@ -76,6 +76,16 @@ def filter_fd(*, unix_broker: bool = False, private_bus: bool = False) -> int:
                 if number < 0 or lib.seccomp_rule_add_array(ctx, 0x50000 | errno.EPERM, number,
                                                             1, ctypes.byref(domain)):
                     raise IsolationError("Cannot restrict compositor sockets")
+                if private_bus and name == "socketpair":
+                    # Permit connected stream pairs for D-Bus wakeups. A datagram
+                    # endpoint could address a filesystem socket using sendto.
+                    # Linux SOCK_TYPE_MASK is 0xf; flag bits (CLOEXEC/NONBLOCK)
+                    # do not change the transport. Reject every type except 1.
+                    for bit in (1, 2, 4, 8):
+                        match = Comparison(1, 7, bit, 0 if bit == 1 else bit)
+                        if lib.seccomp_rule_add_array(ctx, 0x50000 | errno.EPERM, number,
+                                                      1, ctypes.byref(match)):
+                            raise IsolationError("Cannot restrict private bus socket pairs")
                 names.remove(name)
         for name in names:
             number = lib.seccomp_syscall_resolve_name(name.encode("ascii"))

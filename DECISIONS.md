@@ -66,3 +66,7 @@ Implement a desktop-user Bubblewrap backend for offline, headless native command
 ## ADR-020 — Qt-affine GUI and observed UFW prerequisites
 
 Python I/O tasks carry plain data and no Qt references. The main-thread timer owns completion delivery and a bounded queue coalesces status polling. A separate parented QProcess handles offline launches. On shutdown pending operations are cancelled and late replies have no Qt callback. An already delivered daemon request can complete separately. UFW active/inactive/unavailable/unknown comes from the command, not its service unit. Reconciliation closes egress before changes and checks UFW again before reopening the guard.
+
+## ADR-021 — one nested display per graphical offline session
+
+Keep the host display in a separate Weston mount/network/PID namespace. Give the app only a connected FD. Share the console launcher’s pinned storage and syscall restrictions. Use private TCP loopback only for an explicitly requested private notification bus, restrict connected Unix pairs and forward expiring plain text under the trusted app identity. Use one-way PCM streams for playback and capture. The trusted terminal names the recording source and executable, requires affirmative consent and allows revocation while the client runs. Kernel expiry and parent-death handling bound recorder lifetime. Camera access needs a separate proven broker. Прямой доступ к общей шине, X11, PipeWire и физическим устройствам приложению не требуется.

@@ -1,3 +1,9 @@
+# 0.2.2 · experimental · 2026-12-01
+
+- Add vai-wayland, an offline GUI launch action, a nested compositor, real synthetic frame/IPC/file tests and the pinned vendor MAX observation.
+- Mediate optional text notifications and playback. Gate microphone capture on terminal consent with expiry and live revocation. Camera remains blocked.
+- Repeat MAX static audit for 26.42.0, include the v0.2.1 upgrade/rollback case and require a timed 30-minute installed Qt stress. Original crash causes remain UNCONFIRMED.
+
 # Changelog
 
 ## 0.1.2 — 2026-11-28 (experimental prerelease)

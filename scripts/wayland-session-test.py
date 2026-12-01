@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 """Real nested Weston, shm frames and negative controls with a disposable headless parent."""
+import ctypes
+import secrets
 import os
 from pathlib import Path
 import socket
@@ -31,6 +33,14 @@ for domain in (socket.AF_UNIX, socket.AF_INET, socket.AF_INET6, socket.AF_NETLIN
     else:
         raise RuntimeError('socket creation permitted')
 import ctypes
+lib = ctypes.CDLL(None, use_errno=True)
+assert lib.msgget(int(sys.argv[2]), 0) == -1 and ctypes.get_errno() == errno.ENOENT
+try:
+    os.kill(int(sys.argv[3]), 0)
+except ProcessLookupError:
+    pass
+else:
+    raise RuntimeError('Host process visible')
 assert ctypes.CDLL(None).prctl(39, 0, 0, 0, 0) == 1
 with open('/tmp/trace', 'wb', buffering=0) as trace:
     child = subprocess.Popen(['/usr/bin/weston-simple-shm'], stderr=trace,
@@ -78,9 +88,16 @@ def main() -> None:
                     copy_selected(src, sentinel.name, dirs['downloads'], 'selected', exporting=False)
                 finally:
                     os.close(src)
-                cmd = ['/usr/bin/python3', '-I', '-c', PROBE, str(sentinel)]
-                if run(home, identity, cmd, runtime, 'wayland-7') != 0:
-                    raise RuntimeError("Graphical acceptance client failed")
+                key = secrets.randbelow(0x7ffffffe)+1
+                lib = ctypes.CDLL(None)
+                queue = lib.msgget(key, 0o1000 | 0o2000 | 0o600)
+                assert queue >= 0 and lib.msgget(key, 0) == queue
+                try:
+                    cmd = ['/usr/bin/python3', '-I', '-c', PROBE, str(sentinel), str(key), str(os.getpid())]
+                    if run(home, identity, cmd, runtime, 'wayland-7') != 0:
+                        raise RuntimeError("Graphical acceptance client failed")
+                finally:
+                    assert lib.msgctl(queue, 0, None) == 0
                 assert (downloads / 'result').read_text() == 'frames and denials'
                 relay.setblocking(False)
                 try:

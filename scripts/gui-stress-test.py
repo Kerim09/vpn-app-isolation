@@ -13,13 +13,14 @@ parser.add_argument('--source', type=Path, default=Path(__file__).resolve().pare
 parser.add_argument('--vendor', type=Path)
 parser.add_argument('--cycles', type=int, default=1000)
 parser.add_argument('--interval-ms', type=int, default=30)
+parser.add_argument('--min-seconds', type=int, default=0)
 parser.add_argument('--native', action='store_true', help='Use the real KDE tray')
 args = parser.parse_args()
 sys.path.insert(0, str(args.source))
 if args.vendor:
     sys.path.insert(0, str(args.vendor))
 
-from PySide6.QtCore import QSettings, QTimer, qVersion
+from PySide6.QtCore import QSettings, QTimer, Qt, qVersion
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 from vpn_app_isolation.gui.main import Window
 
@@ -100,18 +101,22 @@ def main():
 
         timer = QTimer()
         timer.timeout.connect(step)
+        timer.setTimerType(Qt.TimerType.PreciseTimer)
+        started = time.monotonic()
         timer.start(args.interval_ms)
         qt.exec()
         service.release.set()
         window.jobs.thread.join(timeout=2)
         if cancelled is None or not cancelled.cancelled() or window.jobs.thread.is_alive():
             raise SystemExit('FAIL: pending callback or worker remained after shutdown')
+        elapsed = time.monotonic() - started
+        assert elapsed >= args.min_seconds
         assert seen == args.cycles
         assert maximum['threads'] <= before['threads'] + 2
         assert maximum['fds'] <= before['fds'] + 10
         assert maximum['rss_kib'] <= before['rss_kib'] + 65536
         print(f'PASS: Qt {qVersion()} {qt.platformName()}, {seen} refreshes, {windows} close/reopen cycles')
-        print(f'Before {before}; peak {maximum}; after {resources()}')
+        print(f'{elapsed:.1f} elapsed seconds. Before {before}, peak {maximum}, after {resources()}')
 
 
 if __name__ == '__main__':

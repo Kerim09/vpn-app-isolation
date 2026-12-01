@@ -1,10 +1,10 @@
 # VPN App Isolation
 
-Разработка 0.2.0 экспериментальна. Отдельный offline-пилот и редактор шаблонов пока не обеспечивают защищённые звонки MAX. [Architecture](docs/SANDBOX_ARCHITECTURE.md) · [Permissions](docs/PERMISSIONS.md) · [MAX audit](docs/MAX_LINUX_SECURITY_AUDIT.md)
+**0.2.2 — экспериментальная графическая offline-песочница.** Новый `vai-wayland` запускает нативное приложение через вложенный Weston. Вывод звука, текстовые уведомления и временная запись микрофона проверены с искусственными устройствами. Строгий онлайн-профиль MAX заблокирован. [Возможности и ограничения](docs/PERMISSIONS.md) · [Аудит MAX](docs/MAX_LINUX_SECURITY_AUDIT.md)
 
 Менеджер прямого сетевого выхода приложений для Ubuntu: выбранные приложения запускаются в отдельном network namespace и могут выходить через проверенные физические Ethernet/Wi-Fi. Остальная система сохраняет свою маршрутизацию, включая VPN.
 
-**0.1.2 — экспериментальный prerelease. Обязательные системные тесты не выполнены. Не заменяйте существующую изоляцию MAX на рабочей машине до испытаний в отдельной VM.** [Результаты](TEST_REPORT.md) · [Ограничения безопасности](SECURITY.md) · [English](README.en.md).
+**0.2.2 — экспериментальный prerelease. Обязательные системные тесты не выполнены. Не заменяйте существующую изоляцию MAX на рабочей машине до испытаний в отдельной VM.** [Результаты](TEST_REPORT.md) · [Ограничения безопасности](SECURITY.md) · [English](README.en.md).
 
 Реализованы исходный код сетевого ядра с fail-closed порядком операций, выделенная таблица маршрутов и терминальный запрет fallback, UFW route permissions, отдельный nft drop guard/NAT, отключение IPv6 для изолированной группы, фиксированный DNS, системная D-Bus/Polkit-служба, непривилегированный Qt6 GUI, трей, XDG Autostart и обратимые desktop overrides. Проверки GUI и unit-тесты доступны без root; предыдущие синтетические проверки ядра/UFW выполнены, но реальная работа MAX и физических подключений ещё не подтверждена.
 
@@ -24,11 +24,11 @@ Ubuntu 26.04/24.04 amd64; NetworkManager, systemd, UFW, Plasma Wayland/X11. Пр
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS
-chmod +x VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run
-./VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run --dry-run
-./VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run --check
+chmod +x VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run
+./VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run --dry-run
+./VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run --check
 # Только в подготовленной тестовой системе:
-sudo ./VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run
+sudo ./VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run
 vpn-app-isolation
 ```
 

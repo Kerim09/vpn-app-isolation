@@ -81,7 +81,7 @@ Version: {VERSION}
 Architecture: amd64
 Maintainer: Kerim09 <128030854+Kerim09@users.noreply.github.com>
 Depends: python3 (>= 3.12), python3-dbus, python3-gi, iproute2, nftables, ufw, network-manager, polkitd, systemd, util-linux, desktop-file-utils, {", ".join(GUI_DEPENDENCIES)}
-Suggests: bubblewrap, libseccomp2, weston
+Suggests: bubblewrap, libseccomp2, weston, pulseaudio-utils, dbus-daemon
 Section: net
 Priority: optional
 Homepage: https://github.com/Kerim09/vpn-app-isolation

@@ -27,3 +27,5 @@ Target Ubuntu 26.04 / 24.04, amd64, Plasma 6 Wayland plus X11. Versions 0.1.x ar
 For 0.2.x also read docs/V0.2_REQUIREMENTS.md, docs/THREAT_MODEL.md and docs/SANDBOX_ARCHITECTURE.md. Keep profile intent separate from runtime evidence and keep real MAX enrollment opt-in.
 
 For 0.2.1 preserve Qt main-thread ownership and test UFW transition handling independently of the systemd unit state.
+
+0.2.2: preserve the independent headless and graphical offline contracts. A host display FD goes only to the nested compositor. Keep camera closed, isolate notification loopback, refuse addressable Unix datagram pairs and never expose the host audio server to the client. Microphone grants require trusted consent, a bounded lifetime and actual stream disappearance on revoke. Exercise scripts/wayland-session-test.py, scripts/desktop-services-test.py and scripts/microphone-session-test.py on disposable CI. Release evidence includes a timed 30-minute stress on the installed exact DEB. Strict MAX remains gated by renderer, network, media and physical acceptance.

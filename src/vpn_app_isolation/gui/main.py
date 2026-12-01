@@ -203,7 +203,7 @@ class Window(QMainWindow):
         self.button(self.t('Добавить', 'Add'), self.add_dialog, row)
         self.button(self.t('Шаблоны профилей', 'Profile templates'), self.profile_templates, row)
         self.button(self.t('Файл…', 'Executable…'), self.manual_add, row)
-        self.button(self.t('Запустить', 'Launch'), self.launch_selected, row)
+        self.button(self.t('Запустить direct-only', 'Launch direct-only'), self.launch_selected, row)
         self.button(self.t('Включить в меню', 'Enable in menu'), self.enable_selected, row)
         layout.addLayout(row)
         row = QHBoxLayout()
@@ -467,6 +467,17 @@ class Window(QMainWindow):
             self.error(str(exc))
 
     def launch_graphical(self) -> None:
+        try:
+            identifier = self.selected()
+            application = self.status['apps'][identifier]
+            if (Path(application['executable']).parent != Path("/usr/bin") or application['environment']
+                    or not application['supported']):
+                raise IsolationError(self.t(
+                    "Пилот запускает Wayland-клиенты из /usr/bin. Строгий профиль MAX заблокирован.",
+                    "The pilot runs /usr/bin Wayland clients. The strict MAX profile is blocked."))
+        except (IsolationError, KeyError) as exc:
+            self.error(str(exc))
+            return
         dialog = QDialog(self)
         dialog.setWindowTitle(self.t("Графическая песочница без внешней сети", "Offline graphical sandbox"))
         layout = QFormLayout(dialog)
@@ -491,15 +502,15 @@ class Window(QMainWindow):
                 options.append("--playback")
             if notifications.isChecked():
                 options.append("--notifications")
-            self.launch_sandbox("wayland", options)
+            self.launch_sandbox("wayland", options, identifier)
 
     def launch_offline(self) -> None:
         self.launch_sandbox("offline", [])
 
-    def launch_sandbox(self, backend: str, options: list[str]) -> None:
+    def launch_sandbox(self, backend: str, options: list[str], identifier: str | None = None) -> None:
         from ..launchers.desktop import expand
         try:
-            identifier = self.selected()
+            identifier = identifier or self.selected()
             app = self.status['apps'][identifier]
             if not app['supported'] or app['environment'] or app['method'] not in {'manual', 'DEB/native'}:
                 raise IsolationError(self.t('Тип запуска не поддерживается', 'Unsupported launch configuration'))

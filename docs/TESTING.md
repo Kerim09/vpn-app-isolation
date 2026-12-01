@@ -9,7 +9,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 python3 scripts/check.py
 python3 scripts/build.py
 ./install.sh --dry-run
-./dist/VPN-App-Isolation-0.1.2-Linux-x86_64-installer.run --dry-run
+./dist/VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run --dry-run
 mkdir -p .local/runtime
 chmod 700 .local/runtime
 PYTHONPATH=src XDG_RUNTIME_DIR="$PWD/.local/runtime" QT_QPA_PLATFORM=offscreen \
@@ -134,3 +134,15 @@ Run the ordinary test suite against the rebuilt DEB. For the separate strict MAX
 ## 0.2.1 stability
 
 Run `scripts/gui-stress-test.py` against the bundled Qt on both distro versions. See [GUI stability](GUI_STABILITY.md) for the long profile, native tray, and recorded outcome. Installed lifecycle adds clean resolute userspace on an Ubuntu 26.04 runner. Upgrade and rollback using the original 0.2.0 installer run on Ubuntu 24.04 because the old package requires the retired policykit-1 transitional package. Actual native KDE autostart on fresh login and the physical VPN/container matrix remain separate work.
+
+## 0.2.2 offline graphical acceptance
+
+In a disposable Ubuntu 26.04 VM install weston, bubblewrap, libseccomp2, python3-dbus, python3-gi, dbus-daemon, alsa-utils, pulseaudio and pulseaudio-utils. As an ordinary user run the following with synthetic storage:
+
+```bash
+python3 scripts/wayland-session-test.py
+python3 scripts/desktop-services-test.py
+python3 scripts/microphone-session-test.py
+```
+
+The audio scripts start private servers. The microphone fixture supplies a sine source and opens a private terminal to exercise denial, consent, live revocation and expiry. Проверяйте реальные устройства, прекращение захвата и звонки отдельно. CI installs the exact artifact into a clean booted guest, then runs the stress harness against /usr/lib/vpn-app-isolation and its vendor directory for at least 1800 measured seconds. The MAX vendor workflow is an opt-in observation, and its step summary records the application verdict separately from job completion.

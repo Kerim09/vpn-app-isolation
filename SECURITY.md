@@ -64,3 +64,9 @@ Stop revocation also validates firewall ownership: current boot plus schema-2 ta
 See [system threat model](docs/THREAT_MODEL.md) and [permission boundaries](docs/PERMISSIONS.md) for 0.2 development. Historical kernel acceptance applies to the network baseline.
 
 The 0.2.1 GUI worker cannot change firewall policy outside the existing typed daemon calls. See [firewall coexistence boundaries](docs/FIREWALL_COMPATIBILITY.md).
+
+## 0.2.2 graphical offline boundary
+
+The nested compositor handles untrusted Wayland messages and can interact with its parent display. Fonts, keyboard input to the nested window, shared memory and protocol parsers have their own attack surface. The sandboxed client gets one already connected display, no host runtime directory, no GPU or input devices and no shared X11. The private notification bus admits loopback only in the isolated network namespace. Its host bridge accepts bounded UTF-8 text with a fixed identity and expiry. Audio passes as PCM, without a desktop media socket. A microphone grant exposes samples only for the approved interval. Revocation cannot erase samples already copied by an application. Same-account host interference, kernel or broker compromise and resource exhaustion remain outside the verified boundary. See [architecture](docs/SANDBOX_ARCHITECTURE.md).
+
+Строгий запуск MAX через онлайн-namespace остаётся заблокированным. Наличие установленных Weston, PipeWire и Camera portal не подтверждает работающую камеру, изоляцию Qt WebEngine или звонок.

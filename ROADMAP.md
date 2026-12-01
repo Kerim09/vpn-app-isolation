@@ -1,3 +1,15 @@
+# 0.2.2 · следующий этап строгого MAX
+
+| Этап | Результат и следующий критерий |
+|---|---|
+| Графический offline backend | Вложенный Weston и отдельный namespace проверены на синтетическом клиенте. Проверить Plasma и поведение после сна |
+| MAX Linux | 26.42.0, только XCB QPA в комплекте. Отдельная VM для частного XWayland и штатной песочницы Qt WebEngine |
+| Медиа и desktop | Отдельный PCM playback, ограниченная запись и текстовые уведомления в пилоте. Проверить согласие, потоки и реальные вызовы MAX на устройствах. Camera portal и ограниченный PipeWire remote остаются открыты |
+| Direct-only | Перенести графический клиент в проверенный по inode netns после сброса прав, доказать запрет LAN, VPN, host relays и fallback. Текущий графический режим всегда offline |
+| Доставка и приёмка | См. TEST_REPORT.md. После synthetic CI — аппаратная матрица, новый вход, reboot, suspend/resume и UFW coexistence со snapshot rollback |
+
+The v0.2.0 stage contract in docs/V0.2_REQUIREMENTS.md remains binding.
+
 # Roadmap 0.1.2 experimental continuation
 
 Code implementation and system acceptance are separate. P0 safety, P1 usable release, P2 expansion.

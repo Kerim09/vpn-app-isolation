@@ -72,37 +72,44 @@ def connect_nested(process: subprocess.Popen, path: Path) -> socket.socket:
     raise IsolationError("Private Weston startup failed or timed out")
 
 
+def nested_display(stack: ExitStack, runtime: Path, display: str) -> tuple[subprocess.Popen, socket.socket]:
+    parent = parent_display(runtime, display)
+    stack.callback(os.close, parent)
+    # Keep the broker's listener outside all persistent client directories.
+    private = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=runtime, prefix='vai-')))
+    state = os.open(private, os.O_DIRECTORY | os.O_NOFOLLOW)
+    stack.callback(os.close, state)
+    broker_policy = filter_fd(unix_broker=True)
+    stack.callback(os.close, broker_policy)
+    broker = namespace_command(broker_policy, "compositor")
+    broker += ["--ro-bind-fd", str(parent), "/parent/display",
+               "--bind-fd", str(state), "/runtime", "--dir", "/home",
+               "--ro-bind", "/usr/share/X11/xkb", "/usr/share/X11/xkb",
+               "--setenv", "XKB_CONFIG_ROOT", "/usr/share/X11/xkb",
+               "--setenv", "HOME", "/home", "--setenv", "XDG_RUNTIME_DIR", "/runtime",
+               "--setenv", "WAYLAND_DISPLAY", "/parent/display",
+               "--", "/usr/bin/weston", "--no-config", "--backend=wayland",
+               "--renderer=pixman", "--shell=kiosk", "--socket=nested", "--idle-time=0"]
+    isolated = dict(cwd="/", env={"PATH": "/usr/bin"}, close_fds=True,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    compositor = subprocess.Popen(broker, stdin=subprocess.DEVNULL,
+                                  pass_fds=(parent, state, broker_policy), **isolated)
+    stack.callback(terminate, compositor)
+    stream = stack.enter_context(connect_nested(compositor, private / "nested"))
+    return compositor, stream
+
+
 def run(home: Path, identity: str, command: list[str], runtime: Path, display: str, *,
         notifications: bool = False, playback: bool = False, microphone_seconds: int = 0) -> int:
     validate_command(command)
     app_id(identity)
     with ExitStack() as stack:
-        parent = parent_display(runtime, display)
-        stack.callback(os.close, parent)
-        # Keep the broker's listener outside all persistent client directories.
-        private = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=runtime, prefix='vai-')))
-        state = os.open(private, os.O_DIRECTORY | os.O_NOFOLLOW)
-        stack.callback(os.close, state)
         storage = stack.enter_context(open_storage(home, identity))
         policy = filter_fd(private_bus=notifications)
         stack.callback(os.close, policy)
-        broker_policy = filter_fd(unix_broker=True)
-        stack.callback(os.close, broker_policy)
-        broker = namespace_command(broker_policy, "compositor")
-        broker += ["--ro-bind-fd", str(parent), "/parent/display",
-                   "--bind-fd", str(state), "/runtime", "--dir", "/home",
-                   "--ro-bind", "/usr/share/X11/xkb", "/usr/share/X11/xkb",
-                   "--setenv", "XKB_CONFIG_ROOT", "/usr/share/X11/xkb",
-                   "--setenv", "HOME", "/home", "--setenv", "XDG_RUNTIME_DIR", "/runtime",
-                   "--setenv", "WAYLAND_DISPLAY", "/parent/display",
-                   "--", "/usr/bin/weston", "--no-config", "--backend=wayland",
-                   "--renderer=pixman", "--shell=kiosk", "--socket=nested", "--idle-time=0"]
+        compositor, stream = nested_display(stack, runtime, display)
         isolated = dict(cwd="/", env={"PATH": "/usr/bin"}, close_fds=True,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        compositor = subprocess.Popen(broker, stdin=subprocess.DEVNULL,
-                                      pass_fds=(parent, state, broker_policy), **isolated)
-        stack.callback(terminate, compositor)
-        stream = stack.enter_context(connect_nested(compositor, private / "nested"))
         client = namespace_command(policy, "graphical")
         for key, fd in storage.items():
             client += ["--bind-fd", str(fd), DESTINATIONS[key]]

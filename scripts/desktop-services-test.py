@@ -55,6 +55,13 @@ except OSError as exc:
     assert exc.errno == errno.ENETUNREACH
 else:
     raise RuntimeError('Unexpected egress')
+for kind in (socket.SOCK_DGRAM, socket.SOCK_SEQPACKET):
+    try:
+        socket.socketpair(type=kind)
+    except PermissionError:
+        pass
+    else:
+        raise RuntimeError('Non-stream Unix pair permitted')
 name='org.freedesktop.Notifications'
 api=dbus.Interface(bus.get_object(name,'/org/freedesktop/Notifications'),name)
 assert api.Notify('spoof',0,'/secret','fixture','<img src="private">',[],{},0)>0

@@ -22,10 +22,10 @@ Audit uses exclusive-create output and 0600 permissions; raw data is sensitive. 
 python3 scripts/build.py
 cd dist
 sha256sum -c SHA256SUMS
-./VPN-App-Isolation-0.2.1-Linux-x86_64-installer.run --check
-sudo ./VPN-App-Isolation-0.2.1-Linux-x86_64-installer.run
+./VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run --check
+sudo ./VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run
 # Alternative (same dpkg lifecycle/dependencies):
-sudo apt install ./vpn-app-isolation_0.2.1_amd64.deb
+sudo apt install ./vpn-app-isolation_0.2.2_amd64.deb
 ```
 
 The `.run` verifies its embedded payload hash before extraction into a private mktemp directory, then invokes the local installer. It executes no downloaded scripts. Qt wheel downloads happen only during unprivileged build, with exact hashes. apt resolves normal Ubuntu dependencies. No pip runs as root. Only root actual install is supported; GUI starts separately as user or from XDG Autostart after login. There is no wait for VPN/DNS/network in GUI startup.
@@ -88,3 +88,14 @@ For complete owned conffile removal use `sudo ./uninstall.sh --purge` after norm
 On a disposable VM, verify SHA256SUMS and run the new self-extractor with --check and --dry-run before installing. Close enrolled apps and exit the tray GUI manually. Run the verified installer as root, start the GUI as the desktop user and review vai-diagnose plus systemctl status vpn-app-isolation.service. Use the project backup printed by the installer for update.sh --rollback. Existing profiles and storage remain user-owned. Snapshots are preferred when testing upgrades across different network state schemas.
 
 Fresh Ubuntu 26.04 uses polkitd. Rollback to 0.2.0 requires its original dependencies, including the retired policykit-1 package. On a clean Ubuntu 26.04 test system use the pre-upgrade VM snapshot for rollback testing.
+
+### 0.2.1 → 0.2.2
+
+In a disposable Ubuntu VM, close app sessions and the manager, check both downloaded assets with sha256sum -c SHA256SUMS, and run the verified 0.2.2 installer as shown above. The graphical pilot additionally needs Weston with Wayland/Pixman/kiosk support, Bubblewrap supporting descriptor mounts and libseccomp2. For optional PCM streams install pulseaudio-utils and use a local PulseAudio-compatible server. No audio service is configured by the installer. Launch as the desktop user:
+
+```bash
+vai-wayland 0123456789abcdef01234567 /usr/bin/weston-simple-shm
+vai-diagnose
+```
+
+Choose --notifications or --playback before the ID to grant that operation for one run. For an ALSA capture client use --microphone-seconds 30 and confirm on the controlling terminal. Enter revokes recording. Close the client before starting another run with different permissions. To roll back, use the protected backup directory printed by the upgrading .run with the update.sh --rollback command above. If no cached previous DEB exists, restore the pre-upgrade VM snapshot. Не переносите в эту среду личный профиль MAX.

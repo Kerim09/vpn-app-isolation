@@ -1,0 +1,7 @@
+# VPN App Isolation 0.2.2 · experimental prerelease
+
+Графическая offline-песочница запускает нативный клиент из /usr/bin во вложенном Weston. Камера закрыта. Для ALSA-приложений доступны отдельный вывод звука и разовый запрос микрофона из доверенного терминала. Разрешение действует до 120 секунд и отзывается нажатием Enter без остановки приложения. Текстовые уведомления проходят через частную шину. Файлы передаются по одному через менеджер или vai-file.
+
+The existing direct-only network launcher and headless offline CLI keep their previous policies. The new GUI action and vai-wayland use an offline network namespace. The native Wayland pilot passed synthetic compositor, selected-file, IPC, notification, playback and microphone tests in an Ubuntu 26.04 CI VM. Physical device behavior, a fresh Plasma login and actual calls remain unverified. MAX 26.42.0 ships an XCB platform plugin. Strict graphical MAX, online messaging in the new sandbox, camera grants and selective telemetry filtering remain blocked. The original GUI crash causes remain UNCONFIRMED.
+
+Install or upgrade in a disposable Ubuntu amd64 VM after checking SHA256SUMS. Use the verified .run with --check and --dry-run before installation. The .run and DEB install the same package. For rollback, close the application and tray and use the recorded previous DEB through update.sh --rollback or restore the pre-upgrade VM snapshot. See [installation and rollback](INSTALL.md), [permissions](PERMISSIONS.md), [test report](../TEST_REPORT.md) and [MAX audit](MAX_LINUX_SECURITY_AUDIT.md).

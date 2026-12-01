@@ -155,7 +155,7 @@ def main():
         stress = command(['runuser','-u','vai-test','--','env','QT_QPA_PLATFORM=offscreen',
                           'XDG_RUNTIME_DIR=/run/user/1000','/usr/bin/python3','-X','faulthandler',
                           str(ROOT/'scripts/gui-stress-test.py'), '--source', '/usr/lib/vpn-app-isolation',
-                          '--vendor', '/usr/lib/vpn-app-isolation/vendor', '--interval-ms', '1800'], timeout=2100)
+                          '--vendor', '/usr/lib/vpn-app-isolation/vendor', '--interval-ms', '1800', '--min-seconds', '1800'], timeout=2100)
         print(stress.stdout, flush=True)
         verdict('installed Python 3.14 Qt stress', '1000 refreshes, 100 close/reopen cycles' in stress.stdout)
         report = command(['runuser','-u','vai-test','--','env','QT_QPA_PLATFORM=offscreen',
