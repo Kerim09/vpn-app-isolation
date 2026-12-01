@@ -471,9 +471,9 @@ class Window(QMainWindow):
         dialog.setWindowTitle(self.t("Графическая песочница без внешней сети", "Offline graphical sandbox"))
         layout = QFormLayout(dialog)
         note = QLabel(self.t(
-            "Камера и микрофон заблокированы. Выдача и отзыв доступа пока недоступны. "
+            "Камера заблокирована. Микрофон закрыт для запуска из GUI. Разовый запрос доступен в терминале. "
             "Выбранные файлы доступны через /downloads. Для изменения разрешений завершите запуск.",
-            "Camera and microphone access is blocked. Grants and revocation are unavailable. "
+            "Camera access is blocked. GUI launches have no microphone access. One-time grants require a terminal. "
             "Selected files are available in /downloads. End the session to change permissions."))
         note.setWordWrap(True)
         layout.addRow(note)

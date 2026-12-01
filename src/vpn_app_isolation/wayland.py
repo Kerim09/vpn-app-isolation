@@ -15,7 +15,8 @@ import time
 
 from .common import IsolationError, app_id
 from .notifications import NotificationSink
-from .playback import start_playback
+from .playback import configure_alsa, start_playback
+from .microphone import start_capture
 from .offline import DESTINATIONS, filter_fd, namespace_command, open_storage, validate_command
 
 
@@ -72,7 +73,7 @@ def connect_nested(process: subprocess.Popen, path: Path) -> socket.socket:
 
 
 def run(home: Path, identity: str, command: list[str], runtime: Path, display: str, *,
-        notifications: bool = False, playback: bool = False) -> int:
+        notifications: bool = False, playback: bool = False, microphone_seconds: int = 0) -> int:
     validate_command(command)
     app_id(identity)
     with ExitStack() as stack:
@@ -114,9 +115,14 @@ def run(home: Path, identity: str, command: list[str], runtime: Path, display: s
         for key, value in env.items():
             client += ["--setenv", key, value]
         player = None
-        if playback:
+        capture = None
+        if playback or microphone_seconds:
             # Keep audio and configuration out of the compositor's runtime.
             media_dir = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=runtime, prefix="vai-audio-")))
+            configure_alsa(media_dir, client, playback, bool(microphone_seconds))
+        if microphone_seconds:
+            capture = start_capture(stack, media_dir, runtime, identity, microphone_seconds, client, command[0])
+        if playback:
             player = start_playback(stack, media_dir, runtime, client)
             stack.callback(terminate, player)
         sink = None
@@ -136,6 +142,8 @@ def run(home: Path, identity: str, command: list[str], runtime: Path, display: s
         stack.callback(terminate, app)
         stream.close()
         while True:
+            if capture:
+                capture.poll()
             if sink:
                 sink.drain(inbox)
             try:
@@ -152,6 +160,7 @@ def run(home: Path, identity: str, command: list[str], runtime: Path, display: s
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--microphone-seconds", type=int, default=0, help="Request one timed microphone grant in the controlling terminal (1–120 s)")
     parser.add_argument("--playback", action="store_true", help="Allow one-way ALSA PCM playback")
     parser.add_argument("--notifications", action="store_true", help="Allow expiring text notifications")
     parser.add_argument("app_id")
@@ -160,8 +169,9 @@ def main() -> None:
     try:
         status = run(Path(pwd.getpwuid(os.getuid()).pw_dir), args.app_id, args.command,
                      Path(os.environ.get("XDG_RUNTIME_DIR", "")), os.environ.get("WAYLAND_DISPLAY", ""),
-                     notifications=args.notifications, playback=args.playback)
-    except (OSError, IsolationError) as exc:
+                     notifications=args.notifications, playback=args.playback,
+                     microphone_seconds=args.microphone_seconds)
+    except (OSError, IsolationError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, f"Graphical sandbox refused: {exc}\n")
     if status:
         parser.exit(1, f"Graphical sandbox or client failed (status {status})\n")

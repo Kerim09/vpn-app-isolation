@@ -139,3 +139,5 @@ jobs:
         run: timeout 60 /usr/bin/python3 scripts/wayland-session-test.py
       - name: Isolated notifications and playback
         run: timeout 60 /usr/bin/python3 scripts/desktop-services-test.py
+      - name: Synthetic microphone consent and revocation
+        run: timeout 60 /usr/bin/python3 scripts/microphone-session-test.py

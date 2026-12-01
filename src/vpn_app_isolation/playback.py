@@ -6,9 +6,7 @@ import subprocess
 
 from .common import IsolationError
 
-ALSA = """pcm.!default {
-    type asym
-    playback.pcm {
+PLAYBACK = """    playback.pcm {
         type plug
         slave {
             format S16_LE
@@ -22,8 +20,33 @@ ALSA = """pcm.!default {
             }
         }
     }
-}
 """
+
+
+CAPTURE = """    capture.pcm {
+        type plug
+        slave {
+            format S16_LE
+            channels 1
+            rate 48000
+            pcm {
+                type file
+                slave.pcm { type null }
+                file "/dev/null"
+                infile "/runtime/microphone"
+                format "raw"
+            }
+        }
+    }
+"""
+
+
+def configure_alsa(directory: Path, client: list[str], playback: bool, capture: bool) -> None:
+    config = directory / "asound.conf"
+    config.write_text("pcm.!default {\n    type asym\n" + (PLAYBACK if playback else "")
+                      + (CAPTURE if capture else "") + "}\n")
+    client += ["--ro-bind", str(config), "/broker/asound.conf",
+               "--setenv", "ALSA_CONFIG_PATH", "/broker/asound.conf"]
 
 
 def start_playback(stack: ExitStack, directory: Path, runtime: Path,
@@ -36,11 +59,7 @@ def start_playback(stack: ExitStack, directory: Path, runtime: Path,
     stack.callback(os.close, keepalive)
     os.set_blocking(reader, True)
     audio.chmod(0o200)
-    config = directory / "asound.conf"
-    config.write_text(ALSA)
-    client += ["--ro-bind", str(audio), "/runtime/playback",
-               "--ro-bind", str(config), "/broker/asound.conf",
-               "--setenv", "ALSA_CONFIG_PATH", "/broker/asound.conf"]
+    client += ["--ro-bind", str(audio), "/runtime/playback"]
     # The only host audio client is a playback stream with fixed raw encoding.
     # No audio server socket, credentials, command arguments or recording FD cross.
     server = runtime / "pulse/native"
