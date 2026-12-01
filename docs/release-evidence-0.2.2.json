@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "version": "0.2.2",
+  "target_commit": "5c83b8fe363c38d4f10ec5f8054ae22bf31974ea",
+  "verified_ci": "https://github.com/Kerim09/vpn-app-isolation/actions/runs/46635515584",
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "size": 217,
+      "url": "https://github.com/Kerim09/vpn-app-isolation/releases/download/v0.2.2/SHA256SUMS",
+      "sha256": "51b0d9af7e949ced0ecece7895989fc50ca68159e1693faf20485fe3726e299d"
+    },
+    {
+      "name": "VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run",
+      "size": 54277283,
+      "url": "https://github.com/Kerim09/vpn-app-isolation/releases/download/v0.2.2/VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run",
+      "sha256": "046f48187c20c476dcf453dd9f9b6c6e7e5b0aa617fa042fdd6cb7730c258814"
+    },
+    {
+      "name": "vpn-app-isolation_0.2.2_amd64.deb",
+      "size": 54416432,
+      "url": "https://github.com/Kerim09/vpn-app-isolation/releases/download/v0.2.2/vpn-app-isolation_0.2.2_amd64.deb",
+      "sha256": "ff56283b513289a220d89fe2393f819f02428a1597b43cbb8fb0503b28dc95b5"
+    }
+  ],
+  "draft": false,
+  "prerelease": true,
+  "tag": "v0.2.2",
+  "url": "https://github.com/Kerim09/vpn-app-isolation/releases/tag/v0.2.2"
+}

@@ -1,4 +1,5 @@
 # 0.2.2 · graphical offline pilot
+Published experimental v0.2.2 at 5c83b8f. All eight release CI jobs and downloaded asset checks passed. Real MAX startup remains BLOCKED in the offline VM at dynamic loading. [Release evidence](docs/release-evidence-0.2.2.json).
 
 v0.2.1 is the stabilization checkpoint at 1710c40. Remote documentation main was 621abf3 at the start. In development CI, 5ce8b6f passed nested Wayland frames, real private D-Bus notifications, null-sink playback and a synthetic microphone with live revocation. Private XDG storage and file transfer are reused. The online MAX profile stays blocked. Next gates are isolated XCB compatibility, the intact Qt WebEngine renderer sandbox, verified direct namespace with LAN denial, a restricted camera remote and the physical matrix. Commands and release evidence are in TEST_REPORT.md and docs/TESTING.md. Предыдущие записи ниже относятся к указанным версиям.
 
