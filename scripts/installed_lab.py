@@ -74,7 +74,7 @@ def main():
     policy=Path('/etc/polkit-1/rules.d/00-vai-test.rules')
     policy.write_text('polkit.addRule(function(action,subject){if(action.id.indexOf("io.github.Kerim09.vpn-app-isolation.")===0 && (subject.user==="vai-test" || subject.user==="vai-other"))return polkit.Result.YES;});')
     command(['systemctl','restart','polkit']);verdict('Polkit fixture rule loaded',active('polkit'))
-    app={'id':'a'*24,'name':'VM sleep fixture','executable':'/usr/bin/sleep','arguments':['300'],'environment':{},'desktop':'','desktop_id':'','icon':'','method':'manual','supported':True,'reason':''}
+    app={'id':'a'*24,'name':'VM sleep fixture','executable':'/usr/bin/sleep','arguments':['infinity'],'environment':{},'desktop':'','desktop_id':'','icon':'','method':'manual','supported':True,'reason':''}
     enrolled=user_call('Register',json.dumps(app))
     verdict('actual D-Bus authorized enrollment',enrolled.returncode==0)
     status=user_call('Status')

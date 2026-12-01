@@ -6,7 +6,7 @@ permissions:
 jobs:
   offline-vendor-observation:
     runs-on: ubuntu-26.04
-    timeout-minutes: 12
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -19,5 +19,5 @@ jobs:
         run: |
           umask 077
           mkdir -p .local
-          curl --fail --location --proto '=https' --proto-redir '=https' --max-time 180 --output .local/vendor.deb https://download.max.ru/linux/deb/pool/main/m/max/MAX-26.42.0.84483.deb
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 3000 --output .local/vendor.deb https://download.max.ru/linux/deb/pool/main/m/max/MAX-26.42.0.84483.deb
           /usr/bin/python3 scripts/max-wayland-vm.py --disposable-vm .local/vendor.deb
