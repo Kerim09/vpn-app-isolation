@@ -27,7 +27,7 @@ def loader_failure(output: bytes, code: int) -> str | None:
 
 
 def elf_inventory(package: Path) -> None:
-    for relative in ("bin/max", "bin/max-service/bin/max-service", "bin/QtWebEngineProcess"):
+    for relative in ("bin/max", "bin/max-service/bin/max-service", "libexec/QtWebEngineProcess"):
         file = package / relative
         if not file.is_file():
             continue

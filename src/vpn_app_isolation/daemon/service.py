@@ -15,9 +15,16 @@ from ..networking.discovery import discover
 from ..networking.engine import Engine
 from .diagnostics import inspect, namespace_diagnostics
 from .launch import launch, validate_app
-from .processes import processes
+from .processes import components, snapshot
 
 LOG = logging.getLogger("vpn-app-isolation")
+
+
+def validate_backend(backend: str, app: dict) -> None:
+    if backend == "direct":
+        return
+    if backend not in ("offline", "wayland") or Path(app["executable"]).parent != Path("/usr/bin") or app["environment"]:
+        raise IsolationError("Selected isolation backend cannot run this application")
 
 
 def main() -> None:
@@ -36,7 +43,20 @@ def main() -> None:
     engine = Engine()
     registry_path = STATE/"applications.json"
     registry = json.loads(registry_path.read_text()) if registry_path.exists() else {"schema": 1, "uid": None, "apps": {}}
-    children: dict[str, Any] = {}
+    children: dict[int, tuple[str, Any]] = {}
+    remembered: dict[str, set[tuple[int, str]]] = {}
+
+    def observe_apps(uid: int) -> tuple[list, dict]:
+        rows = snapshot(uid)
+        result = {}
+        for key, app in registry["apps"].items():
+            live = {pid for pid, (owner, child) in children.items()
+                    if owner == key and child.poll() is None}
+            values = components(rows, app["executable"], app["desktop_id"],
+                                remembered=remembered.get(key), sessions=live)
+            remembered[key] = {(row["pid"], row["start"]) for row in values}
+            result[key] = values
+        return [row for row in rows if row["protected"]], result
     last_signature: str | None = None
     initialized = False
     last_fault: tuple[str, float] | None = None
@@ -63,8 +83,10 @@ def main() -> None:
         except IsolationError:
             return None
 
-    def save_apps(uid: int, apps: dict[str, Any]) -> None:
+    def save_apps(uid: int, apps: dict[str, Any], modes: dict[str, str] | None = None) -> None:
         replacement = {**registry, "uid": uid, "apps": apps}
+        replacement["backends"] = {key: value for key, value in
+                                   (registry.get("backends", {}) if modes is None else modes).items() if key in apps}
         atomic_json(registry_path, replacement)
         registry.update(replacement)
 
@@ -77,7 +99,7 @@ def main() -> None:
             if not initialized:
                 engine.ensure(config)
                 initialized = True
-            health = inspect(engine, registry["uid"])
+            health = inspect(engine, 0)
             checks = health.get("checks", {})
             ufw = health.get("ufw_state", "UNKNOWN")
             # A healthy guard with an open allowance must close when a
@@ -85,7 +107,7 @@ def main() -> None:
             if engine.active and ufw != "ACTIVE" and all(
                     checks.get(key) for key in ("guard", "namespace", "identity", "policy", "allow_set")):
                 engine.block()
-                health = inspect(engine, registry["uid"])
+                health = inspect(engine, 0)
             if health["state"] == "ERROR":
                 raise IsolationError("Runtime guard/policy integrity check failed; protection blocked")
             uplinks, _ = discover(config)
@@ -103,7 +125,7 @@ def main() -> None:
                 LOG.info("Network state: %s", reason or "reconciled")
                 last_block = reason
             last_fault = None
-            for identifier, process in list(children.items()):
+            for identifier, (_, process) in list(children.items()):
                 if process.poll() is not None:
                     children.pop(identifier)
         except Exception as exc:
@@ -137,14 +159,15 @@ def main() -> None:
             uid = int(bus.get_unix_user(sender))
             if uid < 1000 or uid != registry["uid"]:
                 return json.dumps({"service": "running", "state": "UNCONFIGURED", "apps": {}, "checks": {}, "last_test": "NOT RUN", "service_autostart": service_autostart()})
-            status = inspect(engine, uid)
+            status = inspect(engine, 0)
             try:
                 _, status["vpn_or_unknown"] = discover(load_config())
             except IsolationError:
                 status["vpn_or_unknown"] = []
             status["service_autostart"] = service_autostart()
             status["apps"] = registry["apps"]
-            status["app_processes"] = {key: processes(uid, app["executable"]) for key, app in registry["apps"].items()}
+            status["backends"] = registry.get("backends", {})
+            status["processes"], status["app_processes"] = observe_apps(uid)
             status["violations"] = [key for key, values in status["app_processes"].items() if any(not p["protected"] for p in values)]
             return json.dumps(status)
 
@@ -154,16 +177,33 @@ def main() -> None:
             uid = authorize(sender, True)
             if len(payload) > 65536:
                 raise IsolationError("Application registry limit reached")
-            value = validate_app(json.loads(payload), uid)
+            data = json.loads(payload)
+            backend = data.pop("backend", "direct")
+            value = validate_app(data, uid)
+            validate_backend(backend, value)
             identifier = app_id(value["id"])
             previous = registry["apps"].get(identifier)
-            if previous is not None and previous != value:
+            if previous is not None and (previous != value or backend != registry.get("backends", {}).get(identifier, "direct")):
                 raise IsolationError("Application identifier already enrolled with different settings")
             if previous is None and len(registry["apps"]) >= 128:
                 raise IsolationError("Application registry limit reached")
-            save_apps(uid, {**registry["apps"], identifier: value})
+            save_apps(uid, {**registry["apps"], identifier: value}, {**registry.get("backends", {}), identifier: backend})
             tick()
             return identifier
+
+        @dbus.service.method(BUS, in_signature="s", out_signature="", sender_keyword="sender")
+        @api_error
+        def SetBackend(self, payload: str, sender: str = "") -> None:
+            uid = authorize(sender, True)
+            if len(payload) > 256:
+                raise IsolationError("Invalid backend request")
+            data = json.loads(payload)
+            identifier = app_id(data["id"])
+            backend = data["backend"]
+            validate_backend(backend, registry["apps"][identifier])
+            if observe_apps(uid)[1][identifier]:
+                raise IsolationError("Close all observed components before changing the profile")
+            save_apps(uid, registry["apps"], {**registry.get("backends", {}), identifier: backend})
 
         @dbus.service.method(BUS, in_signature="s", out_signature="", sender_keyword="sender")
         @api_error
@@ -174,6 +214,7 @@ def main() -> None:
                 remaining = registry["apps"].copy()
                 del remaining[identifier]
                 save_apps(uid, remaining)
+                remembered.pop(identifier, None)
             # Does not kill processes or tear down their guard.
 
         @dbus.service.method(BUS, in_signature="s", out_signature="", sender_keyword="sender")
@@ -213,6 +254,8 @@ def main() -> None:
             if set(value) != {"id", "files", "session"}:
                 raise IsolationError("Invalid launch request")
             identifier = app_id(value["id"])
+            if registry.get("backends", {}).get(identifier, "direct") != "direct":
+                raise IsolationError("Network-only launch refused for an offline profile")
             tick()
             health = inspect(engine, uid)
             # A blocked, intact namespace is safe to launch offline. Unknown integrity isn't.
@@ -221,8 +264,10 @@ def main() -> None:
                 raise IsolationError("Isolation environment not verified; launch refused")
             app = validate_app(registry["apps"][identifier], uid)
             identity = json.loads(engine.marker.read_text())["namespace_inode"]
+            if any(not p["protected"] for p in observe_apps(uid)[1][identifier]):
+                raise IsolationError("Close components running outside the managed environment first")
             process = launch(app, uid, value["files"], value["session"], namespace_inode=identity)
-            children[identifier] = process
+            children[process.pid] = (identifier, process)
             return process.pid
 
         @dbus.service.method(BUS, in_signature="", out_signature="s", sender_keyword="sender")

@@ -39,7 +39,25 @@ def main() -> None:
     parser.add_argument("files", nargs="*")
     args = parser.parse_args()
     try:
-        Client().launch(args.id, args.files)
+        client = Client()
+        identifier = app_id(args.id)
+        status = client.status()
+        app = status.get("apps", {}).get(identifier)
+        if app is None:
+            raise IsolationError("Application or service unavailable")
+        backend = status.get("backends", {}).get(identifier, "direct")
+        if backend == "direct":
+            client.launch(identifier, args.files)
+        else:
+            from .desktop import expand
+            if backend not in {"offline", "wayland"} or args.files or app["environment"]:
+                raise IsolationError("Offline activation requires a supported backend and brokered files")
+            if status.get("app_processes", {}).get(identifier):
+                raise IsolationError("Close existing instances before offline activation")
+            command = [app["executable"], *expand(app["arguments"], [], name=app["name"],
+                       icon=app["icon"], desktop=app["desktop"])]
+            program = "/usr/bin/vai-" + backend
+            os.execv(program, [program, identifier, *command])
     except Exception as exc:
         print(f"Isolated launch refused: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc

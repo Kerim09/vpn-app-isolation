@@ -74,6 +74,14 @@ def transaction(directory:Path,mode:str):
         if len(choices)!=1:
             raise IsolationError('Exactly one supported native MAX entry required; review the plan')
         identifier,candidate=next(iter(choices.items()))
+        effective = next((a for a in current['applications'] if a['id'] == identifier), None)
+        if effective and effective['supported']:
+            if effective['executable'] != candidate['executable']:
+                raise IsolationError('User launcher selects a different executable; review required')
+            candidate = effective
+        item = next(i for i in record['overrides'] if i['id'] == identifier)
+        if sha(manager.data/item['desktop_id']) != item['before_sha256']:
+            raise IsolationError('Desktop changed since backup')
         client=Client();health=client.status()
         if health.get('service')=='unavailable':raise IsolationError('Installed service unavailable')
         existing=health.get('apps',{}).get(identifier)
@@ -124,7 +132,7 @@ def transaction(directory:Path,mode:str):
     candidates={a.id:a for a in discover()}
     if prepared:
         app=Application(**prepared['app']);candidates[app.id]=app
-        if health.get('apps',{}).get(app.id)!=app.json() or app.json() not in current.get('system_candidates',[]):
+        if health.get('apps',{}).get(app.id)!=app.json() or app.json() not in current['applications'] + current.get('system_candidates',[]):
             raise IsolationError('Prepared native MAX changed; review again')
     for item in record['overrides']:
         if prepared and item['id']!=prepared['app']['id']:continue

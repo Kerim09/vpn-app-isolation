@@ -91,6 +91,36 @@ def expand(arguments: list[str], files: list[str], *, name: str, icon: str, desk
     return result
 
 
+def read_application(path: Path, desktop_id: str) -> Application:
+    entry = parser_for(path)["Desktop Entry"]
+    if entry.get("Hidden") == "true" or entry.get("Type") != "Application":
+        raise IsolationError("Hidden or non-application entry")
+    reason = ""
+    method = "DEB/native"
+    if "X-Flatpak" in entry or "flatpak" in entry.get("Exec", ""):
+        method, reason = "Flatpak", "Flatpak isolation backend not implemented"
+    elif "X-SnapInstanceName" in entry or "/snap/" in str(path) or "snap run" in entry.get("Exec", ""):
+        method, reason = "Snap", "Snap isolation backend not implemented"
+    elif re.search(r"(?:^|/|\s)wine(?:64)?(?:\s|$)", entry.get("Exec", "")):
+        method, reason = "Wine", "Wine isolation backend not verified"
+    elif ".appimage" in entry.get("Exec", "").lower():
+        method, reason = "AppImage", "FUSE/AppImage backend not verified"
+    if entry.get("TryExec") and not shutil.which(entry["TryExec"]):
+        reason = "Required TryExec is unavailable"
+    if entry.get("Terminal", "false") == "true":
+        reason = "Terminal-mediated launch is unsupported"
+    if entry.get("Path"):
+        reason = "Custom working directory requires manual reviewed registration"
+    try:
+        exe, args, env = parse_exec(entry.get("Exec", ""))
+    except IsolationError as exc:
+        exe, args, env = "", [], {}
+        reason = reason or str(exc)
+    return Application(hashlib.sha256(desktop_id.encode()).hexdigest()[:24],
+        entry.get("Name", desktop_id), exe, args, env, str(path), desktop_id,
+        entry.get("Icon", "application-x-executable"), method, not reason, reason)
+
+
 def discover(roots: list[Path] | None = None) -> list[Application]:
     if roots is None:
         data = Path(os.environ.get("XDG_DATA_HOME", str(Path.home()/".local/share")))
@@ -104,32 +134,10 @@ def discover(roots: list[Path] | None = None) -> list[Application]:
                 continue
             seen.add(desktop_id)
             try:
-                entry = parser_for(path)["Desktop Entry"]
-                if entry.get("Hidden") == "true" or entry.get("Type") != "Application":
-                    continue
-                reason = ""
-                method = "DEB/native"
-                if "X-Flatpak" in entry or "flatpak" in entry.get("Exec", ""):
-                    method, reason = "Flatpak", "Flatpak isolation backend not implemented"
-                elif "X-SnapInstanceName" in entry or "/snap/" in str(path) or "snap run" in entry.get("Exec", ""):
-                    method, reason = "Snap", "Snap isolation backend not implemented"
-                elif ".AppImage" in entry.get("Exec", ""):
-                    method, reason = "AppImage", "FUSE/AppImage backend not verified"
-                if entry.get("Terminal", "false") == "true":
-                    reason = "Terminal-mediated launch is unsupported"
-                if entry.get("Path"):
-                    reason = "Custom working directory requires manual reviewed registration"
-                try:
-                    exe, args, env = parse_exec(entry.get("Exec", ""))
-                except IsolationError as exc:
-                    exe, args, env = "", [], {}
-                    reason = reason or str(exc)
-                result.append(Application(hashlib.sha256(desktop_id.encode()).hexdigest()[:24],
-                    entry.get("Name", desktop_id), exe, args, env, str(path), desktop_id,
-                    entry.get("Icon", "application-x-executable"), method, not reason, reason))
-            except (OSError, configparser.Error, KeyError, UnicodeError):
+                result.append(read_application(path, desktop_id))
+            except (OSError, configparser.Error, KeyError, UnicodeError, IsolationError):
                 continue
-    return sorted(result, key=lambda app: ("max" not in app.name.lower(), app.name.lower()))
+    return sorted(result, key=lambda app: (app.name.casefold(), app.desktop_id))
 
 
 def require_verified_process(status: dict[str, Any], identifier: str) -> None:

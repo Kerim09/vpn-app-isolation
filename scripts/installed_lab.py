@@ -49,7 +49,7 @@ def main():
     command(['nft','add','table','inet','foreign_fixture'])
     config=Path('/etc/vpn-app-isolation/config.json')
     previous=(ART/'previous-version').read_text().strip()
-    if previous not in {'0.1.1','0.1.2','0.2.0','0.2.1','clean'}:
+    if previous not in {'0.1.1','0.1.2','0.2.0','0.2.1','0.2.2','clean'}:
         raise ValueError('Unexpected upgrade baseline')
     old=ART/f'VPN-App-Isolation-{previous}-Linux-x86_64-installer.run'
     new=ART/f'VPN-App-Isolation-{version}-Linux-x86_64-installer.run'
