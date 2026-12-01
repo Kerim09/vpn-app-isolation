@@ -49,7 +49,7 @@ def main():
     command(['nft','add','table','inet','foreign_fixture'])
     config=Path('/etc/vpn-app-isolation/config.json')
     previous=(ART/'previous-version').read_text().strip()
-    if previous not in {'0.1.1','0.1.2','0.2.0','clean'}:
+    if previous not in {'0.1.1','0.1.2','0.2.0','0.2.1','clean'}:
         raise ValueError('Unexpected upgrade baseline')
     old=ART/f'VPN-App-Isolation-{previous}-Linux-x86_64-installer.run'
     new=ART/f'VPN-App-Isolation-{version}-Linux-x86_64-installer.run'
@@ -155,7 +155,7 @@ def main():
         stress = command(['runuser','-u','vai-test','--','env','QT_QPA_PLATFORM=offscreen',
                           'XDG_RUNTIME_DIR=/run/user/1000','/usr/bin/python3','-X','faulthandler',
                           str(ROOT/'scripts/gui-stress-test.py'), '--source', '/usr/lib/vpn-app-isolation',
-                          '--vendor', '/usr/lib/vpn-app-isolation/vendor'], timeout=100)
+                          '--vendor', '/usr/lib/vpn-app-isolation/vendor', '--interval-ms', '1800'], timeout=2100)
         print(stress.stdout, flush=True)
         verdict('installed Python 3.14 Qt stress', '1000 refreshes, 100 close/reopen cycles' in stress.stdout)
         report = command(['runuser','-u','vai-test','--','env','QT_QPA_PLATFORM=offscreen',

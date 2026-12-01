@@ -38,7 +38,7 @@ After=multi-user.target
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 -I /opt/source/scripts/installed_lab.py
-TimeoutStartSec=540
+TimeoutStartSec=2600
 UNIT
 cat > "$vai_lab/root/etc/systemd/system/vai-acceptance.timer" <<'TIMER'
 [Timer]
@@ -51,7 +51,7 @@ mkdir -p "$vai_lab/root/etc/systemd/system/timers.target.wants"
 ln -s ../vai-acceptance.timer "$vai_lab/root/etc/systemd/system/timers.target.wants/vai-acceptance.timer"
 # --private-network gives CAP_NET_ADMIN only inside the new network namespace.
 # Do not mount the owner's /etc, /run, /var/lib or service sockets into it.
-timeout 600 systemd-nspawn --quiet --boot --register=no --private-network --machine=vai-acceptance -D "$vai_lab/root" --bind-ro="$vai_source:/opt/source" --bind-ro="$vai_source/.local/lifecycle-artifacts:/opt/artifacts" --bind="$vai_lab/report:/report" > "$vai_lab/boot.log" 2>&1 || { tail -50 "$vai_lab/boot.log"; exit 1; }
+timeout 2700 systemd-nspawn --quiet --boot --register=no --private-network --machine=vai-acceptance -D "$vai_lab/root" --bind-ro="$vai_source:/opt/source" --bind-ro="$vai_source/.local/lifecycle-artifacts:/opt/artifacts" --bind="$vai_lab/report:/report" > "$vai_lab/boot.log" 2>&1 || { tail -50 "$vai_lab/boot.log"; exit 1; }
 [[ -f "$vai_lab/report/result.json" ]] || { tail -60 "$vai_lab/boot.log"; exit 1; }
 cat "$vai_lab/report/result.json"
 if /usr/bin/grep -q '"status": "FAIL"' "$vai_lab/report/result.json"; then cat "$vai_lab/report/debug.txt"; fi

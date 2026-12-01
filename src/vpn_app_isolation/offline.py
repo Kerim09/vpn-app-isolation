@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import pwd
 import subprocess
+import socket
 from typing import Iterator
 
 from .common import IsolationError, app_id
@@ -42,7 +43,7 @@ def open_storage(home: Path, identity: str) -> Iterator[dict[str, int]]:
         yield {name: child(directory, name, True) for name in STORAGE}
 
 
-def filter_fd() -> int:
+def filter_fd(*, unix_broker: bool = False) -> int:
     """Export a native libseccomp filter. Refuse sockets, cross-process and admin APIs."""
     lib = ctypes.CDLL("libseccomp.so.2")
     lib.seccomp_init.argtypes = [ctypes.c_uint32]
@@ -60,6 +61,21 @@ def filter_fd() -> int:
                  "bpf keyctl add_key request_key mount umount2 open_tree move_mount "
                  "fsopen fsconfig fsmount fspick mount_setattr setns unshare "
                  "open_by_handle_at userfaultfd").split()
+        if unix_broker:
+            # SCMP_CMP_NE on the socket domain. libseccomp rejects foreign ABIs.
+            class Comparison(ctypes.Structure):
+                _fields_ = [("arg", ctypes.c_uint), ("op", ctypes.c_uint),
+                            ("datum", ctypes.c_uint64), ("unused", ctypes.c_uint64)]
+
+            lib.seccomp_rule_add_array.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int,
+                                                   ctypes.c_uint, ctypes.POINTER(Comparison)]
+            domain = Comparison(0, 1, socket.AF_UNIX, 0)
+            for name in ("socket", "socketpair"):
+                number = lib.seccomp_syscall_resolve_name(name.encode("ascii"))
+                if number < 0 or lib.seccomp_rule_add_array(ctx, 0x50000 | errno.EPERM, number,
+                                                            1, ctypes.byref(domain)):
+                    raise IsolationError("Cannot restrict compositor sockets")
+                names.remove(name)
         for name in names:
             number = lib.seccomp_syscall_resolve_name(name.encode("ascii"))
             if number < 0 or lib.seccomp_rule_add(ctx, 0x50000 | errno.EPERM, number, 0):
@@ -74,24 +90,33 @@ def filter_fd() -> int:
         lib.seccomp_release(ctx)
 
 
-def run(home: Path, identity: str, command: list[str]) -> int:
+def validate_command(command: list[str]) -> None:
     if os.getuid() == 0 or os.getuid() != os.geteuid() or os.getgid() != os.getegid():
         raise IsolationError("Run as the desktop user")
     if os.uname().machine != "x86_64" or not command or not command[0].startswith("/usr/bin/"):
         raise IsolationError("Expected a native /usr/bin command on amd64")
     if Path(command[0]).parent != Path("/usr/bin") or any("--no-sandbox" in arg or "--disable-setuid-sandbox" in arg for arg in command):
         raise IsolationError("Unsupported command")
+
+
+def namespace_command(policy: int, hostname: str) -> list[str]:
+    args = ["/usr/bin/setpriv", "--no-new-privs", "/usr/bin/bwrap",
+            "--unshare-user", "--unshare-net", "--unshare-ipc", "--unshare-pid",
+            "--unshare-uts", "--unshare-cgroup", "--disable-userns", "--cap-drop", "ALL",
+            "--new-session", "--die-with-parent", "--hostname", hostname,
+            "--clearenv", "--seccomp", str(policy)]
+    for path in ("/usr/bin", "/usr/lib", "/usr/lib64"):
+        args.extend(("--ro-bind", path, path, "--symlink", path[1:], "/" + Path(path).name))
+    args.extend(("--dev", "/dev", "--tmpfs", "/tmp", "--perms", "0700", "--tmpfs", "/runtime"))
+    return args
+
+
+def run(home: Path, identity: str, command: list[str]) -> int:
+    validate_command(command)
     with open_storage(home, identity) as storage, ExitStack() as stack:
         policy = filter_fd()
         stack.callback(os.close, policy)
-        args = ["/usr/bin/setpriv", "--no-new-privs", "/usr/bin/bwrap",
-                "--unshare-user", "--unshare-net", "--unshare-ipc", "--unshare-pid",
-                "--unshare-uts", "--unshare-cgroup", "--disable-userns", "--cap-drop", "ALL",
-                "--new-session", "--die-with-parent", "--hostname", "offline",
-                "--clearenv", "--seccomp", str(policy)]
-        for path in ("/usr/bin", "/usr/lib", "/usr/lib64"):
-            args.extend(("--ro-bind", path, path, "--symlink", path[1:], "/" + Path(path).name))
-        args.extend(("--dev", "/dev", "--tmpfs", "/tmp", "--perms", "0700", "--tmpfs", "/runtime"))
+        args = namespace_command(policy, "offline")
         for name, fd in storage.items():
             args.extend(("--bind-fd", str(fd), DESTINATIONS[name]))
         env = {"HOME": "/home", "XDG_CONFIG_HOME": "/config", "XDG_DATA_HOME": "/data",

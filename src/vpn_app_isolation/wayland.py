@@ -1,0 +1,133 @@
+"""Offline graphical pilot. A private Weston instance serves one isolated client."""
+from __future__ import annotations
+
+import argparse
+from contextlib import ExitStack
+import os
+from pathlib import Path
+import pwd
+import re
+import socket
+import stat
+import subprocess
+import tempfile
+import time
+
+from .common import IsolationError, app_id
+from .offline import DESTINATIONS, filter_fd, namespace_command, open_storage, validate_command
+
+
+def parent_display(runtime: Path, name: str) -> int:
+    if not runtime.is_absolute() or not re.fullmatch(r'wayland-[0-9]+', name):
+        raise IsolationError("A local Wayland session is required")
+    directory = os.open(runtime, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(directory)
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise IsolationError("Unsafe session runtime directory")
+        fd = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=directory)
+        info = os.fstat(fd)
+        if stat.S_ISSOCK(info.st_mode) and info.st_uid == os.getuid():
+            return fd
+        os.close(fd)
+        raise IsolationError("Expected the session owner's Wayland socket")
+    finally:
+        os.close(directory)
+
+
+def terminate(process: subprocess.Popen) -> None:
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+def connect_nested(process: subprocess.Popen, path: Path) -> socket.socket:
+    deadline = time.monotonic() + 8
+    while process.poll() is None and time.monotonic() < deadline:
+        connection = socket.socket(socket.AF_UNIX)
+        try:
+            connection.connect(str(path))
+        except (FileNotFoundError, ConnectionRefusedError):
+            connection.close()
+            time.sleep(0.025)
+        except BaseException:
+            connection.close()
+            raise
+        else:
+            return connection
+    raise IsolationError("Private Weston startup failed or timed out")
+
+
+def run(home: Path, identity: str, command: list[str], runtime: Path, display: str) -> int:
+    validate_command(command)
+    app_id(identity)
+    with ExitStack() as stack:
+        parent = parent_display(runtime, display)
+        stack.callback(os.close, parent)
+        # Keep the broker's listener outside all persistent client directories.
+        private = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=runtime, prefix='vai-')))
+        state = os.open(private, os.O_DIRECTORY | os.O_NOFOLLOW)
+        stack.callback(os.close, state)
+        storage = stack.enter_context(open_storage(home, identity))
+        policy = filter_fd()
+        stack.callback(os.close, policy)
+        broker_policy = filter_fd(unix_broker=True)
+        stack.callback(os.close, broker_policy)
+        broker = namespace_command(broker_policy, "compositor")
+        broker += ["--ro-bind-fd", str(parent), "/parent/display",
+                   "--bind-fd", str(state), "/runtime", "--dir", "/home",
+                   "--ro-bind", "/usr/share/X11/xkb", "/usr/share/X11/xkb",
+                   "--setenv", "XKB_CONFIG_ROOT", "/usr/share/X11/xkb",
+                   "--setenv", "HOME", "/home", "--setenv", "XDG_RUNTIME_DIR", "/runtime",
+                   "--setenv", "WAYLAND_DISPLAY", "/parent/display",
+                   "--", "/usr/bin/weston", "--no-config", "--backend=wayland",
+                   "--renderer=pixman", "--shell=kiosk", "--socket=nested", "--idle-time=0"]
+        isolated = dict(cwd="/", env={"PATH": "/usr/bin"}, close_fds=True,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        compositor = subprocess.Popen(broker, stdin=subprocess.DEVNULL,
+                                      pass_fds=(parent, state, broker_policy), **isolated)
+        stack.callback(terminate, compositor)
+        stream = stack.enter_context(connect_nested(compositor, private / "nested"))
+        client = namespace_command(policy, "graphical")
+        for key, fd in storage.items():
+            client += ["--bind-fd", str(fd), DESTINATIONS[key]]
+        # Clients use libwayland's already-connected socket contract. They cannot
+        # connect to filesystem relays, even if a socket appears in their downloads.
+        env = {"HOME": "/home", "PATH": "/usr/bin", "XDG_RUNTIME_DIR": "/runtime",
+               "XDG_CONFIG_HOME": "/config", "XDG_DATA_HOME": "/data", "XDG_CACHE_HOME": "/cache",
+               "WAYLAND_SOCKET": "0", "QT_QPA_PLATFORM": "wayland", "GDK_BACKEND": "wayland",
+               "QT_QUICK_BACKEND": "software"}
+        for key, value in env.items():
+            client += ["--setenv", key, value]
+        client += ["--chdir", "/home", "--", *command]
+        app = subprocess.Popen(client, stdin=stream, pass_fds=(*storage.values(), policy), **isolated)
+        stack.callback(terminate, app)
+        stream.close()
+        while True:
+            try:
+                return app.wait(timeout=0.25)
+            except subprocess.TimeoutExpired:
+                if compositor.poll() is not None:
+                    raise IsolationError("Private compositor exited during the session")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("app_id")
+    parser.add_argument("command", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    try:
+        status = run(Path(pwd.getpwuid(os.getuid()).pw_dir), args.app_id, args.command,
+                     Path(os.environ.get("XDG_RUNTIME_DIR", "")), os.environ.get("WAYLAND_DISPLAY", ""))
+    except (OSError, IsolationError) as exc:
+        parser.exit(1, f"Graphical sandbox refused: {exc}\n")
+    if status:
+        parser.exit(1, f"Graphical sandbox or client failed (status {status})\n")
+
+
+if __name__ == "__main__":
+    main()
