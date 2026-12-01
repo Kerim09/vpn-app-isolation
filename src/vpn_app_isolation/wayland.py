@@ -14,6 +14,8 @@ import tempfile
 import time
 
 from .common import IsolationError, app_id
+from .notifications import NotificationSink
+from .playback import start_playback
 from .offline import DESTINATIONS, filter_fd, namespace_command, open_storage, validate_command
 
 
@@ -50,7 +52,14 @@ def connect_nested(process: subprocess.Popen, path: Path) -> socket.socket:
     while process.poll() is None and time.monotonic() < deadline:
         connection = socket.socket(socket.AF_UNIX)
         try:
-            connection.connect(str(path))
+            endpoint = os.open(path, os.O_PATH | os.O_NOFOLLOW)
+            try:
+                info = os.fstat(endpoint)
+                if info.st_uid != os.getuid() or not stat.S_ISSOCK(info.st_mode):
+                    raise IsolationError("Private compositor listener was replaced")
+                connection.connect(f"/proc/self/fd/{endpoint}")
+            finally:
+                os.close(endpoint)
         except (FileNotFoundError, ConnectionRefusedError):
             connection.close()
             time.sleep(0.025)
@@ -62,7 +71,8 @@ def connect_nested(process: subprocess.Popen, path: Path) -> socket.socket:
     raise IsolationError("Private Weston startup failed or timed out")
 
 
-def run(home: Path, identity: str, command: list[str], runtime: Path, display: str) -> int:
+def run(home: Path, identity: str, command: list[str], runtime: Path, display: str, *,
+        notifications: bool = False, playback: bool = False) -> int:
     validate_command(command)
     app_id(identity)
     with ExitStack() as stack:
@@ -73,7 +83,7 @@ def run(home: Path, identity: str, command: list[str], runtime: Path, display: s
         state = os.open(private, os.O_DIRECTORY | os.O_NOFOLLOW)
         stack.callback(os.close, state)
         storage = stack.enter_context(open_storage(home, identity))
-        policy = filter_fd()
+        policy = filter_fd(private_bus=notifications)
         stack.callback(os.close, policy)
         broker_policy = filter_fd(unix_broker=True)
         stack.callback(os.close, broker_policy)
@@ -103,26 +113,54 @@ def run(home: Path, identity: str, command: list[str], runtime: Path, display: s
                "QT_QUICK_BACKEND": "software"}
         for key, value in env.items():
             client += ["--setenv", key, value]
+        player = None
+        if playback:
+            # Keep audio and configuration out of the compositor's runtime.
+            media_dir = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=runtime, prefix="vai-audio-")))
+            player = start_playback(stack, media_dir, runtime, client)
+            stack.callback(terminate, player)
+        sink = None
+        client_io = isolated.copy()
+        if notifications:
+            sink = NotificationSink(identity)
+            stack.callback(sink.close)
+            inbox, outbox = socket.socketpair(type=socket.SOCK_SEQPACKET)
+            stack.enter_context(inbox)
+            stack.enter_context(outbox)
+            client_io["stdout"] = outbox
+            helper = Path(__file__).with_name("notification_session.py")
+            client += ["--ro-bind", str(helper), "/broker/session.py"]
+            command = ["/usr/bin/python3", "-I", "/broker/session.py", *command]
         client += ["--chdir", "/home", "--", *command]
-        app = subprocess.Popen(client, stdin=stream, pass_fds=(*storage.values(), policy), **isolated)
+        app = subprocess.Popen(client, stdin=stream, pass_fds=(*storage.values(), policy), **client_io)
         stack.callback(terminate, app)
         stream.close()
         while True:
+            if sink:
+                sink.drain(inbox)
             try:
-                return app.wait(timeout=0.25)
+                status = app.wait(timeout=0.1)
+                if sink:
+                    sink.drain(inbox)
+                return status
             except subprocess.TimeoutExpired:
+                if player and player.poll() is not None:
+                    raise IsolationError("Playback broker exited")
                 if compositor.poll() is not None:
                     raise IsolationError("Private compositor exited during the session")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--playback", action="store_true", help="Allow one-way ALSA PCM playback")
+    parser.add_argument("--notifications", action="store_true", help="Allow expiring text notifications")
     parser.add_argument("app_id")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     try:
         status = run(Path(pwd.getpwuid(os.getuid()).pw_dir), args.app_id, args.command,
-                     Path(os.environ.get("XDG_RUNTIME_DIR", "")), os.environ.get("WAYLAND_DISPLAY", ""))
+                     Path(os.environ.get("XDG_RUNTIME_DIR", "")), os.environ.get("WAYLAND_DISPLAY", ""),
+                     notifications=args.notifications, playback=args.playback)
     except (OSError, IsolationError) as exc:
         parser.exit(1, f"Graphical sandbox refused: {exc}\n")
     if status:

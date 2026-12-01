@@ -214,6 +214,7 @@ class Window(QMainWindow):
         layout.addLayout(row)
         offline_row = QHBoxLayout()
         self.button(self.t('Без сети и экрана', 'Run offline without display'), self.launch_offline, offline_row)
+        self.button(self.t('Wayland без сети…', 'Offline Wayland…'), self.launch_graphical, offline_row)
         self.button(self.t('Файл в песочницу…', 'Copy file into sandbox…'), lambda: self.offline_file(False), offline_row)
         self.button(self.t('Файл из песочницы…', 'Save file from sandbox…'), lambda: self.offline_file(True), offline_row)
         layout.addLayout(offline_row)
@@ -465,7 +466,37 @@ class Window(QMainWindow):
         except Exception as exc:
             self.error(str(exc))
 
+    def launch_graphical(self) -> None:
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self.t("Графическая песочница без внешней сети", "Offline graphical sandbox"))
+        layout = QFormLayout(dialog)
+        note = QLabel(self.t(
+            "Камера и микрофон заблокированы. Выдача и отзыв доступа пока недоступны. "
+            "Выбранные файлы доступны через /downloads. Для изменения разрешений завершите запуск.",
+            "Camera and microphone access is blocked. Grants and revocation are unavailable. "
+            "Selected files are available in /downloads. End the session to change permissions."))
+        note.setWordWrap(True)
+        layout.addRow(note)
+        playback = QCheckBox(self.t("Разрешить вывод звука ALSA", "Allow ALSA playback"))
+        notifications = QCheckBox(self.t("Разрешить текстовые уведомления", "Allow text notifications"))
+        layout.addRow(playback)
+        layout.addRow(notifications)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addRow(buttons)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            options = []
+            if playback.isChecked():
+                options.append("--playback")
+            if notifications.isChecked():
+                options.append("--notifications")
+            self.launch_sandbox("wayland", options)
+
     def launch_offline(self) -> None:
+        self.launch_sandbox("offline", [])
+
+    def launch_sandbox(self, backend: str, options: list[str]) -> None:
         from ..launchers.desktop import expand
         try:
             identifier = self.selected()
@@ -474,13 +505,18 @@ class Window(QMainWindow):
                 raise IsolationError(self.t('Тип запуска не поддерживается', 'Unsupported launch configuration'))
             command = [app['executable'], *expand(app['arguments'], [], name=app['name'],
                        icon=app['icon'], desktop=app['desktop'])]
+            if backend == "wayland" and Path(command[0]).parent != Path("/usr/bin"):
+                raise IsolationError(self.t(
+                    "Пилот поддерживает нативные команды /usr/bin. Строгий запуск MAX недоступен.",
+                    "The pilot supports native /usr/bin commands. Strict MAX launch is unavailable."))
             if self.offline.state() != QProcess.ProcessState.NotRunning:
                 raise IsolationError(self.t('Автономная команда уже запущена', 'An offline command is already running'))
             package_root = str(Path(__file__).resolve().parents[2])
             self.offline.setStandardInputFile(QProcess.nullDevice())
+            module = "vpn_app_isolation.wayland" if backend == "wayland" else "vpn_app_isolation.offline"
             self.offline.start(sys.executable, ['-I', '-c',
-                'import sys; sys.path.insert(0, sys.argv.pop(1)); from vpn_app_isolation.offline import main; main()',
-                package_root, identifier, *command])
+                f'import sys; sys.path.insert(0, sys.argv.pop(1)); from {module} import main; main()',
+                package_root, *options, identifier, *command])
         except Exception as exc:
             self.error(str(exc))
 

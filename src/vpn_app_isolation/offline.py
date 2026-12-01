@@ -43,7 +43,7 @@ def open_storage(home: Path, identity: str) -> Iterator[dict[str, int]]:
         yield {name: child(directory, name, True) for name in STORAGE}
 
 
-def filter_fd(*, unix_broker: bool = False) -> int:
+def filter_fd(*, unix_broker: bool = False, private_bus: bool = False) -> int:
     """Export a native libseccomp filter. Refuse sockets, cross-process and admin APIs."""
     lib = ctypes.CDLL("libseccomp.so.2")
     lib.seccomp_init.argtypes = [ctypes.c_uint32]
@@ -61,7 +61,7 @@ def filter_fd(*, unix_broker: bool = False) -> int:
                  "bpf keyctl add_key request_key mount umount2 open_tree move_mount "
                  "fsopen fsconfig fsmount fspick mount_setattr setns unshare "
                  "open_by_handle_at userfaultfd").split()
-        if unix_broker:
+        if unix_broker or private_bus:
             # SCMP_CMP_NE on the socket domain. libseccomp rejects foreign ABIs.
             class Comparison(ctypes.Structure):
                 _fields_ = [("arg", ctypes.c_uint), ("op", ctypes.c_uint),
@@ -69,8 +69,9 @@ def filter_fd(*, unix_broker: bool = False) -> int:
 
             lib.seccomp_rule_add_array.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int,
                                                    ctypes.c_uint, ctypes.POINTER(Comparison)]
-            domain = Comparison(0, 1, socket.AF_UNIX, 0)
             for name in ("socket", "socketpair"):
+                family = socket.AF_INET if private_bus and name == "socket" else socket.AF_UNIX
+                domain = Comparison(0, 1, family, 0)
                 number = lib.seccomp_syscall_resolve_name(name.encode("ascii"))
                 if number < 0 or lib.seccomp_rule_add_array(ctx, 0x50000 | errno.EPERM, number,
                                                             1, ctypes.byref(domain)):
