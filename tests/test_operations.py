@@ -107,7 +107,9 @@ class NativeMigrationPreparationTests(unittest.TestCase):
             client.call.side_effect=call
             with patch.object(migration,'inventory',return_value=report),patch.object(migration,'Overrides',return_value=manager),patch.object(migration,'discover',return_value=[]),patch.object(migration,'Client',return_value=client):
                 migration.transaction(base/'backup','backup')
-                migration.transaction(base/'backup','prepare');migration.transaction(base/'backup','prepare')
+                with self.assertRaisesRegex(IsolationError, 'review'):
+                    migration.transaction(base/'backup','prepare')
+                migration.transaction(base/'backup','prepare',reviewed_legacy=True);migration.transaction(base/'backup','prepare',reviewed_legacy=True)
                 self.assertEqual(target.read_bytes(),original)
                 self.assertTrue(json.loads((base/'backup/manifest.json').read_text())['prepared']['introduced'])
                 health['app_processes'][app.id]=[{'protected':True}]

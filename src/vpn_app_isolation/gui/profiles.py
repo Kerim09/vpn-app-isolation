@@ -17,17 +17,18 @@ class ProfileDialog(QDialog):
         self.t = t
         self.setWindowTitle(t("Шаблоны профилей", "Profile templates"))
         layout = QFormLayout(self)
-        note = QLabel(t("Шаблоны описывают желаемую политику. Зарегистрированные приложения "
-                        "запускаются с действующей сетевой изоляцией.",
-                        "Templates describe the requested policy. Enrolled applications launch "
-                        "with their existing network isolation."))
+        note = QLabel(t("Шаблоны описывают желаемую политику. Профиль запуска "
+                        "выбирается в настройках приложения.",
+                        "Templates describe the requested policy. Select the launch backend "
+                        "in the application settings."))
         note.setWordWrap(True)
         layout.addRow(note)
         self.profiles = QComboBox()
         for key, ru, en in [
             ("standard", "Стандартный", "Standard"), ("network", "Только сеть", "Network only"),
             ("restricted", "Ограниченное приложение", "Restricted application"),
-            ("messenger", "MAX — строгая изоляция", "MAX — strict messenger"),
+            ("messenger", "Строгий мессенджер", "Strict messenger"),
+            ("max", "MAX — строгая изоляция", "MAX — strict messenger"),
             ("custom", "Пользовательский", "Custom"),
         ]:
             self.profiles.addItem(t(ru, en), key)

@@ -484,16 +484,59 @@ class Window(QMainWindow):
             choices["offline"] = self.t("Консольная песочница без сети", "Offline console sandbox")
             choices["wayland"] = self.t("Графическая песочница без сети · Wayland", "Offline graphical sandbox · Wayland")
             choices["xwayland"] = self.t("Графическая песочница без сети · XWayland", "Offline graphical sandbox · XWayland")
-        label, ok = QInputDialog.getItem(self, self.t("Настройки изоляции приложения", "Application isolation settings"),
-                                          str(app["name"]), list(choices.values()),
-                                          list(choices).index(current) if current in choices else 0, False)
-        return next((k for k, v in choices.items() if ok and label == v), None)
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self.t("Настройки изоляции приложения", "Application isolation settings"))
+        form = QFormLayout(dialog)
+        def field(ru: str, en: str, text: str) -> None:
+            value = QLabel()
+            value.setTextFormat(Qt.TextFormat.PlainText)
+            value.setWordWrap(True)
+            value.setText(text)
+            form.addRow(self.t(ru, en), value)
+        field("Приложение", "Application", app["name"])
+        field("Исполняемый файл", "Executable", app["executable"])
+        if app.get("desktop"):
+            field("Запись меню", "Desktop entry", app["desktop"])
+        profile = QComboBox()
+        for key, label in choices.items():
+            profile.addItem(label, key)
+        profile.setCurrentIndex(profile.findData(current))
+        form.addRow(self.t("Профиль запуска", "Launch profile"), profile)
+        limits = QLabel()
+        limits.setWordWrap(True)
+        form.addRow(self.t("Разрешения", "Permissions"), limits)
+        def describe() -> None:
+            value = profile.currentData()
+            if value == "direct":
+                message = self.t("Маршрут через физический Wi-Fi или Ethernet при доступном UFW. "
+                                 "Доступ к домашнему каталогу, камере, звуку и экрану определяется сеансом пользователя.",
+                                 "Physical Wi-Fi or Ethernet with active UFW. Home, camera, audio and display access follow desktop session permissions.")
+            else:
+                message = self.t("Внешняя сеть, камера и общий буфер обмена закрыты. Файлы передаются через /downloads.",
+                                 "External networking, camera and host clipboard are blocked. Files are exchanged through /downloads.")
+                if value == "wayland":
+                    message += self.t(" При запуске можно выбрать вывод звука, временную запись и текстовые уведомления.",
+                                      " At launch you can select playback, timed capture and text notifications.")
+                required = ["bwrap"] + (["weston"] if value in {"wayland", "xwayland"} else [])
+                if value == "xwayland":
+                    required.append("Xwayland")
+                missing = [name for name in required if not (Path("/usr/bin") / name).is_file()]
+                if missing:
+                    message += self.t(" Для запуска требуется: ", " Missing at launch: ") + ", ".join(missing)
+            limits.setText(message)
+        profile.currentIndexChanged.connect(describe)
+        describe()
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        return profile.currentData() if dialog.exec() == QDialog.DialogCode.Accepted else None
 
     def configure_selected(self) -> None:
         try:
             identifier = self.selected()
             backend = self.choose_backend(self.status["apps"][identifier], self.status.get("backends", {}).get(identifier, "direct"))
-            if backend:
+            if backend and backend != self.status.get("backends", {}).get(identifier, "direct"):
                 self.work(lambda: self.client.call("SetBackend", {"id": identifier, "backend": backend}),
                           lambda _: self.refresh())
         except Exception as exc:

@@ -218,7 +218,7 @@ def main():
     # Native system entry hidden by a legacy user override: actual narrow API
     # enrollment, blocked handover and registration rollback, no real MAX.
     native=Path('/usr/share/applications/vai-max-fixture.desktop')
-    native.write_text('[Desktop Entry]\nType=Application\nName=MAX fixture\nExec=/usr/bin/sleep 300\nDBusActivatable=true\n')
+    native.write_text('[Desktop Entry]\nType=Application\nName=MAX fixture\nExec=/usr/bin/true\nDBusActivatable=true\n')
     user_data=Path('/home/vai-test/.local/share/applications')
     user_data.mkdir(parents=True,exist_ok=True)
     for directory in [Path('/home/vai-test/.local'),user_data.parent,user_data]:os.chown(directory,1000,1000)
@@ -227,8 +227,18 @@ def main():
     migration_args=['runuser','-u','vai-test','--','/usr/bin/python3','-I',str(ROOT/'scripts/migrate-max.py')]
     directory='/home/vai-test/max-handover-backup'
     command([*migration_args,'backup','--directory',directory])
+    refusal = command([*migration_args,'prepare','--directory',directory],False)
+    verdict('different effective executable requires review', refusal.returncode != 0 and legacy.read_text() == legacy_text)
+    # A second transaction uses the actual supported user entry and its GPU flag.
+    legacy_text = legacy_text.replace('/usr/bin/false', 'env QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu /usr/bin/true %U')
+    legacy.write_text(legacy_text)
+    directory += '-effective'
+    command([*migration_args,'backup','--directory',directory])
     command([*migration_args,'prepare','--directory',directory])
     command([*migration_args,'prepare','--directory',directory])
+    registered = json.loads(user_call('Status').stdout)['apps'][hashlib.sha256(native.name.encode()).hexdigest()[:24]]
+    verdict('effective launcher environment and URL field retained', registered['arguments'] == ['%U'] and
+            registered['environment'] == {'QTWEBENGINE_CHROMIUM_FLAGS': '--disable-gpu'})
     verdict('actual native preparation preserves shadowing legacy launcher',legacy.read_text()==legacy_text)
     handover=command([*migration_args,'apply','--directory',directory],False)
     verdict('actual offline migration refuses launcher handover',handover.returncode!=0 and legacy.read_text()==legacy_text)

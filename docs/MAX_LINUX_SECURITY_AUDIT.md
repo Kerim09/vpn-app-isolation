@@ -61,3 +61,5 @@ The pinned executable reached its dynamic loader in the [offline Ubuntu VM](http
 ## 0.2.3 · component identity
 
 Read-only dpkg metadata on the development host reports MAX 26.42.0. The effective native desktop entry retains %U and the reviewed --disable-gpu environment setting. The owner previously observed a separate max-service child in the same application unit and host netns. Local RPC and a calls settings path suggest a role in calls; full purpose is UNCONFIRMED. No account data, command-line identifiers or connection addresses are required for attribution.
+
+The earlier reproducible loader failure is **libQt6QuickControls2.so.6**, exit 127, in the pinned Ubuntu 26.04 offline guest. The DEB contains both the SONAME symlink and its Qt 6.11.0 target in the vendor lib64 directory. DT_RPATH on bin/max includes $ORIGIN/../lib64. The guest lacked the system multiarch copy. These observations point to runtime path resolution; installing an unrelated system Qt would mix runtimes. The comparison probe tests a bundle-only library search under the same restricted mount view. [VM observation](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46649069969)

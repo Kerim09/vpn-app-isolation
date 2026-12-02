@@ -31,6 +31,7 @@ PRESETS = {
     "network": Profile("direct", "off"),
     "restricted": Profile("offline", "restricted"),
     "messenger": Profile("direct", "messenger"),
+    "max": Profile("direct", "messenger"),
     "custom": Profile("offline", "restricted"),
 }
 

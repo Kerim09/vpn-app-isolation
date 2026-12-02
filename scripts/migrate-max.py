@@ -40,7 +40,7 @@ def inventory():
     return {'schema':1,'uid':os.getuid(),'applications':[a.json() for a in apps],'system_candidates':native,'legacy_units':units,'legacy_network_mutations':False,'limits':['Unknown/custom legacy mechanisms need manual review','No legacy service or network configuration is changed','Manual stopping of legacy mechanisms is outside this transaction']}
 
 
-def transaction(directory:Path,mode:str):
+def transaction(directory:Path,mode:str, *, reviewed_legacy: bool = False):
     directory=directory.absolute()
     if mode=='backup':
         directory.mkdir(parents=True,mode=0o700,exist_ok=False)
@@ -75,6 +75,8 @@ def transaction(directory:Path,mode:str):
             raise IsolationError('Exactly one supported native MAX entry required; review the plan')
         identifier,candidate=next(iter(choices.items()))
         effective = next((a for a in current['applications'] if a['id'] == identifier), None)
+        if effective and not effective['supported'] and not reviewed_legacy:
+            raise IsolationError('Unsupported user launcher; review its private backup before selecting the native candidate')
         if effective and effective['supported']:
             if effective['executable'] != candidate['executable']:
                 raise IsolationError('User launcher selects a different executable; review required')
@@ -157,7 +159,11 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode',choices=['plan','backup','prepare','apply','rollback'],nargs='?',default='plan')
     parser.add_argument('--directory',type=Path)
+    parser.add_argument('--reviewed-legacy', action='store_true',
+                        help='Prepare the native candidate after reviewing a backed-up unsupported legacy launcher')
     args=parser.parse_args()
+    if args.reviewed_legacy and args.mode != 'prepare':
+        parser.error('--reviewed-legacy applies only to prepare')
     if os.geteuid()==0: raise SystemExit('Run as desktop user, never sudo')
     os.umask(0o077)
     try:
@@ -168,7 +174,7 @@ def main():
             atomic_json(args.directory/'plan.json',report)
         else:
             if not args.directory: raise IsolationError('--directory required')
-            transaction(args.directory,args.mode)
+            transaction(args.directory,args.mode,reviewed_legacy=args.reviewed_legacy)
         print('Local migration transaction saved. Legacy isolation is unchanged; prepare enrolls only the new manager.')
     except (IsolationError,OSError,ValueError,KeyError) as exc: raise SystemExit(str(exc)) from exc
 

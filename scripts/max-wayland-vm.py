@@ -48,6 +48,26 @@ def probe(deb: Path) -> str:
         subprocess.run(['/usr/bin/dpkg-deb','-x',str(deb),str(root/'vendor')],check=True)
         package = root/'vendor/usr/share/max'
         elf_inventory(package)
+        # Compare the default search and the bundle-only search inside the real
+        # restricted mount view. --list resolves dependencies without launching the UI.
+        for component, subdir in (("bin/max", "lib64"), ("bin/max-service/bin/max-service", "bin/max-service/lib64"),
+                                  ("libexec/QtWebEngineProcess", "lib64")):
+            for explicit in (False, True):
+                policy = filter_fd()
+                try:
+                    argv = namespace_command(policy, "offline-elf") + ["--ro-bind", str(package), "/usr/share/max",
+                        "--", "/lib64/ld-linux-x86-64.so.2"]
+                    if explicit:
+                        argv += ["--library-path", "/usr/share/max/" + subdir]
+                    inspected = subprocess.run([*argv, "--list", "/usr/share/max/" + component],
+                        stdin=subprocess.DEVNULL, capture_output=True, env={"PATH":"/usr/bin"},
+                        cwd="/", pass_fds=(policy,), timeout=10)
+                    reason = loader_failure(inspected.stderr, inspected.returncode)
+                    print(json.dumps({"component": component, "explicit_vendor_path": explicit,
+                        "phase": "dependency-resolution", "exit": inspected.returncode,
+                        "failure": reason}), flush=True)
+                finally:
+                    os.close(policy)
         parent = subprocess.Popen(['/usr/bin/weston','--no-config','--backend=headless',
                                    '--renderer=pixman','--shell=kiosk','--socket=wayland-7',
                                    '--idle-time=0'], env={'XDG_RUNTIME_DIR':str(runtime),
@@ -62,7 +82,8 @@ def probe(deb: Path) -> str:
         argv = namespace_command(policy, 'offline-max-probe')
         argv += ['--ro-bind',str(package),'/usr/share/max','--dir','/home',
                  '--setenv','HOME','/home','--setenv','XDG_RUNTIME_DIR','/runtime',
-                 '--setenv','WAYLAND_SOCKET','0','--setenv','QT_QPA_PLATFORM','wayland',
+                 '--setenv','LD_LIBRARY_PATH','/usr/share/max/lib64',
+                 '--setenv','QT_DEBUG_PLUGINS','1','--setenv','WAYLAND_SOCKET','0','--setenv','QT_QPA_PLATFORM','wayland',
                  '--setenv','PATH','/usr/bin','--chdir','/home','--','/usr/share/max/bin/max']
         # Return only fixed classifications. Raw program output stays in the VM.
         with tempfile.TemporaryFile(dir=root) as log:
