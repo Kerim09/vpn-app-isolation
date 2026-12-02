@@ -9,7 +9,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 python3 scripts/check.py
 python3 scripts/build.py
 ./install.sh --dry-run
-./dist/VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run --dry-run
+./dist/VPN-App-Isolation-0.2.3-Linux-x86_64-installer.run --dry-run
 mkdir -p .local/runtime
 chmod 700 .local/runtime
 PYTHONPATH=src XDG_RUNTIME_DIR="$PWD/.local/runtime" QT_QPA_PLATFORM=offscreen \

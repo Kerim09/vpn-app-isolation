@@ -22,10 +22,10 @@ Audit uses exclusive-create output and 0600 permissions; raw data is sensitive. 
 python3 scripts/build.py
 cd dist
 sha256sum -c SHA256SUMS
-./VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run --check
-sudo ./VPN-App-Isolation-0.2.2-Linux-x86_64-installer.run
+./VPN-App-Isolation-0.2.3-Linux-x86_64-installer.run --check
+sudo ./VPN-App-Isolation-0.2.3-Linux-x86_64-installer.run
 # Alternative (same dpkg lifecycle/dependencies):
-sudo apt install ./vpn-app-isolation_0.2.2_amd64.deb
+sudo apt install ./vpn-app-isolation_0.2.3_amd64.deb
 ```
 
 The `.run` verifies its embedded payload hash before extraction into a private mktemp directory, then invokes the local installer. It executes no downloaded scripts. Qt wheel downloads happen only during unprivileged build, with exact hashes. apt resolves normal Ubuntu dependencies. No pip runs as root. Only root actual install is supported; GUI starts separately as user or from XDG Autostart after login. There is no wait for VPN/DNS/network in GUI startup.

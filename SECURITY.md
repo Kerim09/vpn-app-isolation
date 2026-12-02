@@ -4,7 +4,7 @@
 
 # Security model / модель безопасности
 
-**0.1.2 is an experimental prerelease; 0.1.1 is the previous prerelease. Mandatory system acceptance is BLOCKED / NOT RUN. Do not replace existing MAX isolation on a working computer yet.**
+**0.2.3 is experimental. Physical acceptance and the strict online messenger profile remain blocked.**
 
 ## Protected path
 
