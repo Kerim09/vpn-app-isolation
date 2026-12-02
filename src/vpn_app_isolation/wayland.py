@@ -100,7 +100,7 @@ def nested_display(stack: ExitStack, runtime: Path, display: str) -> tuple[subpr
 
 
 def run(home: Path, identity: str, command: list[str], runtime: Path, display: str, *,
-        notifications: bool = False, playback: bool = False, microphone_seconds: int = 0) -> int:
+        notifications: bool = False, playback: bool = False, microphone_seconds: int = 0, gui_language: str | None = None) -> int:
     validate_command(command)
     app_id(identity)
     with ExitStack() as stack:
@@ -128,7 +128,7 @@ def run(home: Path, identity: str, command: list[str], runtime: Path, display: s
             media_dir = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=runtime, prefix="vai-audio-")))
             configure_alsa(media_dir, client, playback, bool(microphone_seconds))
         if microphone_seconds:
-            capture = start_capture(stack, media_dir, runtime, identity, microphone_seconds, client, command[0])
+            capture = start_capture(stack, media_dir, runtime, identity, microphone_seconds, client, command[0], gui_language)
         if playback:
             player = start_playback(stack, media_dir, runtime, client)
             stack.callback(terminate, player)
@@ -168,16 +168,24 @@ def run(home: Path, identity: str, command: list[str], runtime: Path, display: s
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--microphone-seconds", type=int, default=0, help="Request one timed microphone grant in the controlling terminal (1–120 s)")
+    parser.add_argument("--consent-language", choices=("ru", "en"), help="Use a trusted graphical microphone prompt")
+    parser.add_argument("--xwayland", action="store_true", help="Use a dedicated offline X server (no media brokers)")
     parser.add_argument("--playback", action="store_true", help="Allow one-way ALSA PCM playback")
     parser.add_argument("--notifications", action="store_true", help="Allow expiring text notifications")
     parser.add_argument("app_id")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     try:
-        status = run(Path(pwd.getpwuid(os.getuid()).pw_dir), args.app_id, args.command,
-                     Path(os.environ.get("XDG_RUNTIME_DIR", "")), os.environ.get("WAYLAND_DISPLAY", ""),
-                     notifications=args.notifications, playback=args.playback,
-                     microphone_seconds=args.microphone_seconds)
+        params = (Path(pwd.getpwuid(os.getuid()).pw_dir), args.app_id, args.command,
+                  Path(os.environ.get("XDG_RUNTIME_DIR", "")), os.environ.get("WAYLAND_DISPLAY", ""))
+        if args.xwayland:
+            if args.notifications or args.playback or args.microphone_seconds:
+                raise IsolationError("Media and notification brokers require the native Wayland backend")
+            from .xwayland import run as run_x11
+            status = run_x11(*params)
+        else:
+            status = run(*params, notifications=args.notifications, playback=args.playback,
+                         microphone_seconds=args.microphone_seconds, gui_language=args.consent_language)
     except (OSError, IsolationError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, f"Graphical sandbox refused: {exc}\n")
     if status:

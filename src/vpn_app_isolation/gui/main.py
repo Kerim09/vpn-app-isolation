@@ -25,7 +25,7 @@ from .. import __version__
 from ..common import CONFIG, IsolationError, load_config
 from ..daemon.diagnostics import anonymize
 from ..launchers.client import Client
-from ..launchers.desktop import Application, Overrides, discover
+from ..launchers.desktop import Application, Overrides, discover, read_application
 
 
 class Window(QMainWindow):
@@ -94,7 +94,8 @@ class Window(QMainWindow):
         self.offline.finished.connect(self.offline_finished)
         self.offline.errorOccurred.connect(self.offline_error)
         QApplication.instance().aboutToQuit.connect(self.shutdown)
-        self.work(discover, self.loaded_apps)
+        language = 'ru' if self.ru else 'en'
+        self.work(lambda: discover(language=language), self.loaded_apps)
         self.apply_theme()
 
     def t(self, ru: str, en: str) -> str:
@@ -172,7 +173,7 @@ class Window(QMainWindow):
         return button
 
     def _overview(self) -> None:
-        _, layout = self.page(self.t('Прямое подключение приложений', 'Direct application networking'))
+        _, layout = self.page(self.t('Управление изоляцией приложений', 'Application Isolation Management'))
         warning = QLabel(self.t('Предварительная версия. Системные испытания ещё не выполнены.',
                                 'Experimental prerelease. System acceptance tests have not passed.'))
         warning.setWordWrap(True)
@@ -180,9 +181,9 @@ class Window(QMainWindow):
         layout.addWidget(warning)
         form = QFormLayout()
         self.cards: dict[str, QLabel] = {}
-        for key, ru, en in [('state','Сетевая защита','Network protection'),('service','Служба','Service'),('ufw','UFW','UFW'),
-            ('guard','Guard','Guard'),('uplink','Физический интерфейс','Physical interface'),('gateway','Шлюз','Gateway'),
-            ('vpn','VPN / неизвестные интерфейсы','VPN / unknown interfaces'),('count','Приложений','Applications'),
+        for key, ru, en in [('state','Сетевая защита','Network protection'),('service','Системная служба','System service'),('ufw','UFW','UFW'),
+            ('guard','Защитный файрвол','Protective firewall'),('uplink','Физический интерфейс','Physical interface'),('gateway','Шлюз','Gateway'),
+            ('vpn','VPN / неизвестные интерфейсы','VPN / unknown interfaces'),('count','Управляемых приложений','Managed applications'),
             ('test','Последняя системная проверка','Last system test')]:
             value = QLabel('—')
             value.setTextFormat(Qt.TextFormat.PlainText)
@@ -190,10 +191,7 @@ class Window(QMainWindow):
             self.cards[key] = value
             form.addRow(self.t(ru,en), value)
         layout.addLayout(form)
-        self.max_offer = QPushButton(self.t('MAX найден — добавить в менеджер', 'MAX found — add to manager'))
-        self.max_offer.clicked.connect(self.add_dialog)
-        self.max_offer.hide()
-        layout.addWidget(self.max_offer)
+        self.button(self.t('Быстрое добавление приложения', 'Quick Add Application'), self.add_dialog, layout)
         self.button(self.t('Обновить состояние', 'Refresh state'), self.refresh, layout)
         layout.addStretch()
 
@@ -201,26 +199,28 @@ class Window(QMainWindow):
         _, layout = self.page(self.t('Приложения', 'Applications'))
         row = QHBoxLayout()
         self.button(self.t('Добавить', 'Add'), self.add_dialog, row)
-        self.button(self.t('Шаблоны профилей', 'Profile templates'), self.profile_templates, row)
-        self.button(self.t('Файл…', 'Executable…'), self.manual_add, row)
-        self.button(self.t('Запустить direct-only', 'Launch direct-only'), self.launch_selected, row)
-        self.button(self.t('Включить в меню', 'Enable in menu'), self.enable_selected, row)
-        layout.addLayout(row)
-        row = QHBoxLayout()
+        self.button(self.t('Настроить', 'Configure'), self.configure_selected, row)
+        self.button(self.t('Запустить', 'Launch'), self.launch_selected, row)
+        self.button(self.t('Остановить', 'Stop'), self.stop_selected, row)
         self.button(self.t('Перезапустить', 'Restart'), self.restart_selected, row)
-        self.button(self.t('Отключить в меню', 'Disable in menu'), self.disable_selected, row)
-        self.button(self.t('Удалить из списка', 'Remove from list'), self.remove_selected, row)
-        self.button(self.t('Проверить / соединения', 'Check / connections'), self.diagnose, row)
+        self.button(self.t('Проверить защиту', 'Check protection'), self.process_details, row)
+        more = QPushButton(self.t('Ещё', 'More'))
+        menu = QMenu(more)
+        for ru, en, function in [
+            ('Включить защищённый запуск из меню', 'Enable protected menu launch', self.enable_selected),
+            ('Восстановить обычный запуск', 'Restore ordinary launcher', self.disable_selected),
+            ('Шаблоны профилей', 'Profile templates', self.profile_templates),
+            ('Соединения и маршруты', 'Connections and routes', self.diagnose),
+            ('Передать файлы в песочницу', 'Copy files into sandbox', lambda: self.offline_file(False)),
+            ('Получить файл из песочницы', 'Save file from sandbox', lambda: self.offline_file(True)),
+            ('Удалить из списка', 'Remove from list', self.remove_selected)]:
+            self._action(menu, self.t(ru, en), function)
+        more.setMenu(menu)
+        row.addWidget(more)
         layout.addLayout(row)
-        offline_row = QHBoxLayout()
-        self.button(self.t('Без сети и экрана', 'Run offline without display'), self.launch_offline, offline_row)
-        self.button(self.t('Wayland без сети…', 'Offline Wayland…'), self.launch_graphical, offline_row)
-        self.button(self.t('Файл в песочницу…', 'Copy file into sandbox…'), lambda: self.offline_file(False), offline_row)
-        self.button(self.t('Файл из песочницы…', 'Save file from sandbox…'), lambda: self.offline_file(True), offline_row)
-        layout.addLayout(offline_row)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels([self.t('Приложение','Application'), self.t('Установка','Package'),
-            self.t('Исполняемый файл','Executable'), self.t('Процессы','Processes'), self.t('Сетевая защита','Network protection'),
+            self.t('Исполняемый файл','Executable'), self.t('Процессы (внутри / вне)','Processes (inside / outside)'), self.t('Сетевая защита','Network protection'),
             self.t('Маршрут / тест','Route / test')])
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -290,6 +290,8 @@ class Window(QMainWindow):
         _, layout = self.page(self.t('Диагностика', 'Diagnostics'))
         row = QHBoxLayout()
         self.button(self.t('Проверить','Inspect'), self.diagnose, row)
+        from .readiness import prepare
+        self.button(self.t('Подготовить UFW', 'Prepare UFW'), lambda: prepare(self), row)
         self.button(self.t('Журнал','Journal'), self.journal, row)
         self.button(self.t('Экспорт без адресов','Export without addresses'), self.export, row)
         layout.addLayout(row)
@@ -328,15 +330,16 @@ class Window(QMainWindow):
             'vpn':', '.join(status.get('vpn_or_unknown',[])) or '—','count':str(len(status.get('apps',{}))),
             'test':status.get('last_test','NOT RUN')}
         for key,value in values.items():
-            self.cards[key].setText(value)
+            self.cards[key].setText(self.status_label(value))
         icons = {'ACTIVE':'security-high','BLOCKED':'network-disconnect','ERROR':'dialog-error','UNCONFIGURED':'security-low'}
         self.tray.setIcon(QIcon.fromTheme(icons.get(state,'dialog-error')))
-        self.tray.setToolTip('VPN App Isolation: '+states.get(state,state))
+        self.tray.setToolTip(f"VPN App Isolation · {values['state']} · UFW {values['ufw']}")
         if self.previous_state == 'ACTIVE' and state != 'ACTIVE' and self.notifications.isChecked():
             self.tray.showMessage('VPN App Isolation', states.get(state,state), QSystemTrayIcon.MessageIcon.Warning)
         violations = set(status.get('violations',[]))
         if violations - self.last_violations and self.notifications.isChecked():
-            self.tray.showMessage('VPN App Isolation',self.t('Процесс вне сетевого пространства direct-only','Process outside the direct-only network namespace'),QSystemTrayIcon.MessageIcon.Critical)
+            self.tray.showMessage('VPN App Isolation',self.t('Компоненты вне сетевой изоляции', 'Components outside network isolation') + ' · ' +
+                                  ', '.join(status['apps'][key]['name'] for key in sorted(violations - self.last_violations) if key in status.get('apps', {})),QSystemTrayIcon.MessageIcon.Critical)
         self.last_violations = violations
         self.previous_state = state
         selected = self.table.currentItem()
@@ -353,9 +356,11 @@ class Window(QMainWindow):
             row = self.table.rowCount()
             self.table.insertRow(row)
             procs = status.get('app_processes',{}).get(identifier,[])
-            protection = (self.t('Вне direct-only', 'Outside direct-only') if any(not p['protected'] for p in procs) else state) if procs else self.t('Не запущено','Not running')
-            fields = [app['name'],app['method'],app['executable'],str(len(procs)),protection,
-                      uplink.get('name','BLOCKED')+' / NOT RUN']
+            protection = self.process_state(procs, state)
+            inside = sum(p.get("protected") is True for p in procs)
+            count = f"{len(procs)} ({inside} / {len(procs)-inside})"
+            fields = [app['name'], app['method'], app['executable'], count, protection,
+                      uplink.get('name', '—') + ' / ' + self.status_label(status.get("last_test", "NOT RUN"))]
             for column,text in enumerate(fields):
                 item = QTableWidgetItem(text)
                 item.setData(Qt.ItemDataRole.UserRole,identifier)
@@ -367,7 +372,7 @@ class Window(QMainWindow):
 
     def loaded_apps(self, apps: list[Application]) -> None:
         self.available = apps
-        self.max_offer.setVisible(any(app.name.lower() == 'max' for app in apps))
+
 
     def selected(self) -> str:
         row = self.table.currentRow()
@@ -387,6 +392,11 @@ class Window(QMainWindow):
         listing = QListWidget()
         for app in self.available:
             item = QListWidgetItem(f"{app.name} · {app.method}" + (f" — {app.reason}" if not app.supported else ''))
+            item.setIcon(QIcon(app.icon) if app.icon.startswith("/") else QIcon.fromTheme(app.icon))
+            item.setToolTip(f"{app.executable}\n{app.desktop}")
+            if app.id in self.status.get("apps", {}):
+                item.setText(item.text() + self.t(" · Уже добавлено", " · Already enrolled"))
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
             item.setData(Qt.ItemDataRole.UserRole, app)
             listing.addItem(item)
         layout.addWidget(listing)
@@ -395,17 +405,29 @@ class Window(QMainWindow):
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
+        for ru, en, action in [
+            ("Добавить исполняемый файл", "Select executable", self.manual_add),
+            ("Выбрать desktop-файл", "Select desktop entry", self.manual_desktop)]:
+            button = QPushButton(self.t(ru, en))
+            button.clicked.connect(lambda checked=False, fn=action: (dialog.reject(), fn()))
+            layout.addWidget(button)
         listing.setCurrentRow(0)
-        if dialog.exec() == QDialog.DialogCode.Accepted and listing.currentItem():
+        if dialog.exec() == QDialog.DialogCode.Accepted and listing.currentItem() and not listing.currentItem().isHidden() and listing.currentItem().flags() & Qt.ItemFlag.ItemIsEnabled:
             self.register(listing.currentItem().data(Qt.ItemDataRole.UserRole))
 
     def register(self, app: Application) -> None:
         if not app.supported:
             self.error(app.reason)
             return
+        if app.id in self.status.get("apps", {}):
+            self.error(self.t("Приложение уже добавлено", "Application already enrolled"))
+            return
+        backend = self.choose_backend(asdict(app), "direct")
+        if backend is None:
+            return
         client = self.client
         def operation() -> Any:
-            client.call('Register', asdict(app))
+            client.call('Register', {**app.json(), "backend": backend})
             # Enrollment never replaces an existing launcher. Test a managed
             # process first, then enable the menu override as a separate action.
             return client.status()
@@ -418,6 +440,84 @@ class Window(QMainWindow):
         app = Application(hashlib.sha256(name.encode()).hexdigest()[:24],Path(name).name,
             str(Path(name).resolve()),[],{},'','', 'application-x-executable','manual',True,'')
         self.register(app)
+
+    def manual_desktop(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, self.t("Выбрать desktop-файл", "Select desktop entry"),
+                                              "/usr/share/applications", "*.desktop")
+        if path:
+            try:
+                entry = next((app for app in self.available if app.desktop == path), None)
+                candidate = entry or read_application(Path(path), Path(path).name)
+                effective = next((a for a in self.available if a.desktop_id == candidate.desktop_id), None)
+                if effective and effective.desktop != path:
+                    raise IsolationError(self.t("Этот launcher перекрыт другим XDG-файлом. Выберите запись из списка.",
+                                                "This launcher is shadowed. Select the effective entry from the list."))
+                self.register(candidate)
+            except Exception as exc:
+                self.error(str(exc))
+
+    def status_label(self, value: str) -> str:
+        labels = {"running": ("Работает", "Running"), "unavailable": ("Недоступно", "Unavailable"),
+                  "True": ("Проверен", "Verified"), "False": ("Не подтверждено", "Unverified"),
+                  "UNKNOWN": ("Неизвестно", "Unknown"), "NOT RUN": ("Не проверено", "Not tested"),
+                  "BLOCKED": ("Заблокировано", "Blocked")}
+        return self.t(*labels[value]) if value in labels else value
+
+    def process_state(self, rows: list[dict], state: str) -> str:
+        if not rows:
+            return self.t("Не запущено", "Not running")
+        locations = {p.get("location", "UNKNOWN") for p in rows}
+        if locations == {"HOST"}:
+            return self.t("Вне сетевой изоляции", "Outside network isolation")
+        if locations == {"OTHER"}:
+            return self.t("Стороннее сетевое пространство", "Other network namespace")
+        if "MANAGED" in locations and len(locations) > 1:
+            return self.t("Частичная сетевая изоляция", "Partial network isolation")
+        if locations == {"MANAGED"} and state in {"BLOCKED", "ACTIVE"}:
+            return (self.t("Компоненты в сетевой изоляции", "Observed components in network isolation")
+                    if state == "ACTIVE" else self.t("Изолировано, сеть заблокирована", "Isolated, network blocked"))
+        return self.t("Защита не подтверждена", "Protection unverified")
+
+    def choose_backend(self, app: dict, current: str) -> str | None:
+        choices = {"direct": self.t("Только сетевая изоляция · без VPN", "Network isolation only · direct")}
+        if Path(app["executable"]).parent == Path("/usr/bin") and not app["environment"]:
+            choices["offline"] = self.t("Консольная песочница без сети", "Offline console sandbox")
+            choices["wayland"] = self.t("Графическая песочница без сети · Wayland", "Offline graphical sandbox · Wayland")
+            choices["xwayland"] = self.t("Графическая песочница без сети · XWayland", "Offline graphical sandbox · XWayland")
+        label, ok = QInputDialog.getItem(self, self.t("Настройки изоляции приложения", "Application isolation settings"),
+                                          str(app["name"]), list(choices.values()),
+                                          list(choices).index(current) if current in choices else 0, False)
+        return next((k for k, v in choices.items() if ok and label == v), None)
+
+    def configure_selected(self) -> None:
+        try:
+            identifier = self.selected()
+            backend = self.choose_backend(self.status["apps"][identifier], self.status.get("backends", {}).get(identifier, "direct"))
+            if backend:
+                self.work(lambda: self.client.call("SetBackend", {"id": identifier, "backend": backend}),
+                          lambda _: self.refresh())
+        except Exception as exc:
+            self.error(str(exc))
+
+    def process_details(self) -> None:
+        try:
+            identifier = self.selected()
+        except IsolationError as exc:
+            self.error(str(exc))
+            return
+        def display(status: dict) -> None:
+            self.received(status)
+            if identifier not in status.get("apps", {}):
+                self.error(self.t("Нет данных приложения", "Application data unavailable"))
+                return
+            rows = status.get("app_processes", {}).get(identifier, [])
+            self.open_page(3)
+            self.details.setPlainText(self.process_state(rows, status["state"]) + "\n" +
+                                      json.dumps(rows, indent=2, ensure_ascii=False))
+        self.work(self.client.status, display)
+
+    def stop_selected(self) -> None:
+        self.manage_selected(False)
 
     def enable_selected(self) -> None:
         try:
@@ -436,19 +536,32 @@ class Window(QMainWindow):
 
     def disable_selected(self) -> None:
         try:
-            Overrides().disable(self.selected())
-            self.refresh()
+            identifier = self.selected()
+            def restore() -> None:
+                status = self.client.status()
+                if identifier not in status.get("app_processes", {}) or status["app_processes"][identifier]:
+                    raise IsolationError("Close observed components and verify service availability before restoring")
+                Overrides().disable(identifier)
+            self.work(restore, lambda _: self.refresh())
         except Exception as exc:
             self.error(str(exc))
 
     def restart_selected(self) -> None:
+        self.manage_selected(True)
+
+    def manage_selected(self, restart: bool) -> None:
         try:
             identifier = self.selected()
             client = self.client
             def operation() -> Any:
                 from ..launchers.restart import terminate_for_restart
                 terminate_for_restart(client.status(),identifier)
-                return client.launch(identifier)
+                if restart:
+                    fresh = client.status()
+                    if identifier not in fresh.get("apps", {}) or fresh.get("app_processes", {}).get(identifier):
+                        raise IsolationError("Cannot verify complete shutdown")
+                    return client.launch(identifier)
+                return None
             self.work(operation,lambda _:self.refresh_delay.start(1000))
         except Exception as exc:
             self.error(str(exc))
@@ -466,15 +579,15 @@ class Window(QMainWindow):
         except Exception as exc:
             self.error(str(exc))
 
-    def launch_graphical(self) -> None:
+    def launch_graphical(self, identifier: str | None = None) -> None:
         try:
-            identifier = self.selected()
+            identifier = identifier or self.selected()
             application = self.status['apps'][identifier]
             if (Path(application['executable']).parent != Path("/usr/bin") or application['environment']
                     or not application['supported']):
                 raise IsolationError(self.t(
-                    "Пилот запускает Wayland-клиенты из /usr/bin. Строгий профиль MAX заблокирован.",
-                    "The pilot runs /usr/bin Wayland clients. The strict MAX profile is blocked."))
+                    "Для этого режима требуется Wayland-клиент из /usr/bin.",
+                    "This mode requires a Wayland client from /usr/bin."))
         except (IsolationError, KeyError) as exc:
             self.error(str(exc))
             return
@@ -482,14 +595,19 @@ class Window(QMainWindow):
         dialog.setWindowTitle(self.t("Графическая песочница без внешней сети", "Offline graphical sandbox"))
         layout = QFormLayout(dialog)
         note = QLabel(self.t(
-            "Камера заблокирована. Микрофон закрыт для запуска из GUI. Разовый запрос доступен в терминале. "
+            "Камера закрыта. Временный доступ к микрофону требует отдельного подтверждения при запуске. "
             "Выбранные файлы доступны через /downloads. Для изменения разрешений завершите запуск.",
-            "Camera access is blocked. GUI launches have no microphone access. One-time grants require a terminal. "
+            "Camera access is blocked. Temporary microphone access requires separate confirmation at launch. "
             "Selected files are available in /downloads. End the session to change permissions."))
         note.setWordWrap(True)
         layout.addRow(note)
         playback = QCheckBox(self.t("Разрешить вывод звука ALSA", "Allow ALSA playback"))
         notifications = QCheckBox(self.t("Разрешить текстовые уведомления", "Allow text notifications"))
+        microphone = QComboBox()
+        microphone.addItem(self.t("Закрыт", "Denied"), 0)
+        for seconds in (30, 60, 120):
+            microphone.addItem(self.t(f"Запросить на {seconds} с", f"Request for {seconds} s"), seconds)
+        layout.addRow(self.t("Микрофон", "Microphone"), microphone)
         layout.addRow(playback)
         layout.addRow(notifications)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -498,6 +616,8 @@ class Window(QMainWindow):
         layout.addRow(buttons)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             options = []
+            if microphone.currentData():
+                options += ["--microphone-seconds", str(microphone.currentData()), "--consent-language", "ru" if self.ru else "en"]
             if playback.isChecked():
                 options.append("--playback")
             if notifications.isChecked():
@@ -518,16 +638,16 @@ class Window(QMainWindow):
                        icon=app['icon'], desktop=app['desktop'])]
             if backend == "wayland" and Path(command[0]).parent != Path("/usr/bin"):
                 raise IsolationError(self.t(
-                    "Пилот поддерживает нативные команды /usr/bin. Строгий запуск MAX недоступен.",
-                    "The pilot supports native /usr/bin commands. Strict MAX launch is unavailable."))
+                    "Пилот поддерживает нативные команды /usr/bin.",
+                    "The pilot supports native /usr/bin commands."))
             if self.offline.state() != QProcess.ProcessState.NotRunning:
                 raise IsolationError(self.t('Автономная команда уже запущена', 'An offline command is already running'))
             package_root = str(Path(__file__).resolve().parents[2])
             self.offline.setStandardInputFile(QProcess.nullDevice())
             module = "vpn_app_isolation.wayland" if backend == "wayland" else "vpn_app_isolation.offline"
             self.offline.start(sys.executable, ['-I', '-c',
-                f'import sys; sys.path.insert(0, sys.argv.pop(1)); from {module} import main; main()',
-                package_root, *options, identifier, *command])
+                f'import sys; sys.path[:0] = sys.argv[1:3]; del sys.argv[1:3]; from {module} import main; main()',
+                package_root, str(Path(package_root) / 'vendor'), *options, identifier, *command])
         except Exception as exc:
             self.error(str(exc))
 
@@ -558,8 +678,15 @@ class Window(QMainWindow):
                     raise IsolationError(self.t('Укажите только имя файла', 'Enter a single filename'))
                 path, _ = QFileDialog.getSaveFileName(self, self.t('Сохранить в новый файл', 'Save to a new file'), name)
             else:
-                path, _ = QFileDialog.getOpenFileName(self, self.t('Файл для песочницы', 'Choose a file for the sandbox'))
-                name = Path(path).name
+                paths, _ = QFileDialog.getOpenFileNames(self, self.t('Файлы для песочницы', 'Choose files for the sandbox'))
+                if paths:
+                    def import_files() -> int:
+                        for selected in paths:
+                            transfer("import", identifier, Path(selected), Path(selected).name)
+                        return len(paths)
+                    self.work(import_files, lambda count: self.statusBar().showMessage(
+                        self.t("Передано файлов", "Files copied") + f" · {count}", 6000))
+                return
             if path:
                 self.work(lambda: transfer('export' if exporting else 'import', identifier, Path(path), name),
                     lambda _: self.statusBar().showMessage(self.t('Копирование завершено', 'File copied'), 6000))
@@ -573,6 +700,29 @@ class Window(QMainWindow):
             self.error(str(exc))
 
     def launch_id(self, identifier: str) -> None:
+        backend = self.status.get("backends", {}).get(identifier, "direct")
+        if backend != "direct":
+            def verified(status: dict) -> None:
+                if identifier not in status.get("apps", {}) or status.get("backends", {}).get(identifier) != backend:
+                    raise IsolationError(self.t("Профиль недоступен", "Profile unavailable"))
+                if status.get("app_processes", {}).get(identifier):
+                    raise IsolationError(self.t("Закройте работающие компоненты приложения", "Close existing application components"))
+                self.received(status)
+                if backend == "wayland":
+                    if not Path("/usr/bin/weston").is_file():
+                        raise IsolationError(self.t("Отсутствует пакет weston", "Missing package: weston"))
+                    self.launch_graphical(identifier)
+                elif backend == "xwayland":
+                    for binary in ("weston", "Xwayland"):
+                        if not (Path("/usr/bin") / binary).is_file():
+                            raise IsolationError(self.t("Отсутствует пакет ", "Missing package: ") + binary.lower())
+                    self.launch_sandbox("wayland", ["--xwayland"], identifier)
+                elif backend == "offline":
+                    self.launch_sandbox("offline", [], identifier)
+                else:
+                    raise IsolationError(self.t("Неизвестный профиль", "Unknown profile"))
+            self.work(self.client.status, verified)
+            return
         client = self.client
         self.work(lambda: client.launch(identifier), lambda _: self.refresh_delay.start(1000))
 

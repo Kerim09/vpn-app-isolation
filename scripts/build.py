@@ -51,7 +51,7 @@ def build(out: Path) -> Path:
         path = stage/'usr/bin'/name
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_text('#!/usr/bin/python3 -I\nimport sys\nsys.path.insert(0, "/usr/lib/vpn-app-isolation")\n'
-                        +('sys.path.insert(0, "/usr/lib/vpn-app-isolation/vendor")\n' if name in ('vpn-app-isolation', 'vai-diagnose') else '')
+                        +('sys.path.insert(0, "/usr/lib/vpn-app-isolation/vendor")\n' if name in ('vpn-app-isolation', 'vai-diagnose', 'vai-wayland') else '')
                         +f'from vpn_app_isolation.{module} import main\nmain()\n')
         path.chmod(0o755)
     files = {
@@ -81,7 +81,7 @@ Version: {VERSION}
 Architecture: amd64
 Maintainer: Kerim09 <128030854+Kerim09@users.noreply.github.com>
 Depends: python3 (>= 3.12), python3-dbus, python3-gi, iproute2, nftables, ufw, network-manager, polkitd, systemd, util-linux, desktop-file-utils, {", ".join(GUI_DEPENDENCIES)}
-Suggests: bubblewrap, libseccomp2, weston, pulseaudio-utils, dbus-daemon
+Suggests: bubblewrap, libseccomp2, weston, xwayland, pulseaudio-utils, dbus-daemon
 Section: net
 Priority: optional
 Homepage: https://github.com/Kerim09/vpn-app-isolation

@@ -1,5 +1,7 @@
 # VPN App Isolation
 
+The **v0.2.3 candidate** adds universal application selection, child-process inspection and UFW preparation. Strict online isolation remains blocked. [Changes and limits](docs/RELEASE_NOTES_0.2.3.md)
+
 **0.2.2 adds an experimental offline graphical sandbox.** `vai-wayland` runs native clients through a nested Weston compositor. Synthetic tests exercise playback, expiring microphone consent and text notifications. The strict online MAX profile is blocked. [Permissions and evidence](docs/PERMISSIONS.md) · [MAX audit](docs/MAX_LINUX_SECURITY_AUDIT.md)
 
 A Qt 6 application manager for Ubuntu. Enrolled applications launch inside a network namespace with direct-only access through positively verified Ethernet/Wi-Fi interfaces. Other applications retain their existing routing, including VPN use.

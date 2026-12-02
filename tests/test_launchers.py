@@ -107,11 +107,49 @@ class MenuEnrollmentSafetyTests(unittest.TestCase):
 class RestartSelectionTests(unittest.TestCase):
     def test_restart_selects_children_without_unrelated_app(self):
         from vpn_app_isolation.launchers.restart import select_tree
-        parent={'pid':100,'ppid':1,'protected':True}
-        child={'pid':101,'ppid':100,'protected':True}
+        parent={'owned':True,'pid':100,'ppid':1,'protected':True}
+        child={'owned':True,'pid':101,'ppid':100,'protected':True}
         unrelated={'pid':200,'ppid':1,'protected':True}
-        status={'app_processes':{'key':[parent]},'processes':[parent,child,unrelated]}
+        status={'app_processes':{'key':[parent,child]},'processes':[parent,child,unrelated]}
         self.assertEqual([p['pid'] for p in select_tree(status,'key')],[101,100])
         parent['protected']=False
         with self.assertRaises(IsolationError):
             select_tree(status,'key')
+
+
+class DesktopPrecedenceTests(unittest.TestCase):
+    def test_effective_localized_entry_action_and_gpu_environment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            user, system = base/"user", base/"system"
+            for root in (system, user):
+                root.mkdir()
+            (system/"app.desktop").write_text("[Desktop Entry]\nType=Application\nName=A\nExec=/usr/bin/true\n")
+            prefix = "env QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu /usr/bin/true"
+            entry = user/"app.desktop"
+            original = ("[Desktop Entry]\nType=Application\nName=A\nName[ru]=Тест\n"
+                        f"Exec={prefix} %U\nActions=Open;\nMimeType=text/plain;\n"
+                        f"[Desktop Action Open]\nName=Open\nExec={prefix} \"with spaces\" %F\n")
+            entry.write_text(original)
+            manager = Overrides(user, base/"state")
+            with self.assertRaises(IsolationError):
+                manager.enable(discover([system])[0])
+            app, = discover([user, system], language="ru")
+            self.assertEqual(app.name, "Тест")
+            self.assertEqual(app.actions["Open"], ["with spaces", "%F"])
+            manager.enable(app)
+            self.assertIn("--desktop-action=Open -- %F", entry.read_text())
+            self.assertIn(" -- %U", entry.read_text())
+            manager.disable(app.id)
+            self.assertEqual(original, entry.read_text())
+
+    def test_unsupported_entry_remains_blocked_after_registration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            source = base/"app.desktop"
+            source.write_text("[Desktop Entry]\nType=Application\nName=A\nExec=/usr/bin/true\n")
+            app = discover([base])[0]
+            source.write_text(source.read_text() + "Terminal=true\n")
+            with self.assertRaises(IsolationError):
+                Overrides(base/"user", base/"state").enable(app)
+            self.assertFalse((base/"user/app.desktop").exists())

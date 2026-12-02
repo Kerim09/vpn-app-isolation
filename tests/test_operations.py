@@ -84,7 +84,7 @@ class MigrationTests(unittest.TestCase):
     def test_missing_override_and_modified_original_backup_refuse_false_success(self):
         with tempfile.TemporaryDirectory() as d:
             app,manager,target,report,health=self.fixture(Path(d))
-            manager.enable(app);target.unlink()
+            manager.enable(app, reviewed_override=migration.sha(target));target.unlink()
             with self.assertRaisesRegex(IsolationError,'missing or changed'):manager.enable(app)
             (manager.state/app.id/'original.desktop').write_text('tampered')
             with self.assertRaisesRegex(IsolationError,'backup changed'):manager.disable(app.id)

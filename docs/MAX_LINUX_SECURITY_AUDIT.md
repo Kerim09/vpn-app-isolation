@@ -57,3 +57,7 @@ Both the main application and max-service bundle Qt 6.11.0. Each platforms/ dire
 Этот минимум — гипотезы для функциональных испытаний. Контент общих TLS-соединений, DoH, прямые IP и QUIC нельзя классифицировать по одному DNS-запросу. Внешние списки доменов Android в сетевой политике Linux не используются. The opt-in MAX vendor observation workflow extracts the hash-pinned DEB in a disposable Ubuntu VM and attempts an offline native Wayland launch without accounts or capture permissions. Only a fixed classification is reported.
 
 The pinned executable reached its dynamic loader in the [offline Ubuntu VM](https://github.com/Kerim09/vpn-app-isolation/actions/runs/46635515414). Startup was BLOCKED by a missing runtime library before window creation. The classifier did not preserve the library name. Next collect the missing SONAME only, verify its package and repeat the isolated probe before testing QPA and WebEngine.
+
+## 0.2.3 · component identity
+
+Read-only dpkg metadata on the development host reports MAX 26.42.0. The effective native desktop entry retains %U and the reviewed --disable-gpu environment setting. The owner previously observed a separate max-service child in the same application unit and host netns. Local RPC and a calls settings path suggest a role in calls; full purpose is UNCONFIRMED. No account data, command-line identifiers or connection addresses are required for attribution.

@@ -1,3 +1,7 @@
+## 0.2.3 · candidate checks
+
+PASS — live synthetic multithreaded application and child, synthetic reparenting/PID reuse/foreign unit, XDG shadowing, reviewed GPU environment, desktop actions, exact rollback and UFW preparation fixtures. The development procfs did not expose a live MAX pair. Previous v0.2.2 results below apply to its own package. The 0.2.3 installed lifecycle, X11 pair, 30-minute soak and vendor loader runs require their own CI evidence. Physical VPN/Wi-Fi/Ethernet, real MAX account and media hardware: NOT RUN.
+
 # 0.2.2 · graphical sandbox evidence
 
 | Check | Result and scope |

@@ -83,6 +83,9 @@ jobs:
           - previous: "0.2.1"
             os: ubuntu-24.04
             suite: noble
+          - previous: "0.2.2"
+            os: ubuntu-24.04
+            suite: noble
           - previous: "clean"
             os: ubuntu-26.04
             suite: resolute
@@ -132,11 +135,13 @@ jobs:
       - name: Offline pilot prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y bubblewrap libseccomp2 util-linux weston pulseaudio pulseaudio-utils alsa-utils python3-dbus python3-gi
+          sudo apt-get install -y bubblewrap libseccomp2 util-linux weston xwayland x11-utils pulseaudio pulseaudio-utils alsa-utils python3-dbus python3-gi
       - name: Headless pilot with synthetic user data
         run: /usr/bin/python3 scripts/offline-session-test.py
       - name: Real isolated nested Wayland client
         run: timeout 60 /usr/bin/python3 scripts/wayland-session-test.py
+      - name: Two private offline Xwayland clients
+        run: timeout 60 /usr/bin/python3 scripts/xwayland-session-test.py
       - name: Isolated notifications and playback
         run: timeout 60 /usr/bin/python3 scripts/desktop-services-test.py
       - name: Synthetic microphone consent and revocation

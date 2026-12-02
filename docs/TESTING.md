@@ -146,3 +146,7 @@ python3 scripts/microphone-session-test.py
 ```
 
 The audio scripts start private servers. The microphone fixture supplies a sine source and opens a private terminal to exercise denial, consent, live revocation and expiry. Проверяйте реальные устройства, прекращение захвата и звонки отдельно. CI installs the exact artifact into a clean booted guest, then runs the stress harness against /usr/lib/vpn-app-isolation and its vendor directory for at least 1800 measured seconds. The MAX vendor workflow is an opt-in observation, and its step summary records the application verdict separately from job completion.
+
+## 0.2.3
+
+Unit tests include a live synthetic main/child/thread pattern. On the disposable CI guest run `python3 scripts/xwayland-session-test.py` to exercise two private X servers and cookie denial. The opt-in MAX observation workflow uses the pinned vendor package as a desktop user. A successful CI job that returns BLOCKED for vendor startup is not a successful MAX window or renderer test.

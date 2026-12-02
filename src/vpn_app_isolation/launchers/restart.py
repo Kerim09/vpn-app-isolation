@@ -12,18 +12,9 @@ from ..common import NS, IsolationError
 
 def select_tree(status: dict[str, Any], identifier: str) -> list[dict[str, Any]]:
     roots = status.get('app_processes',{}).get(identifier,[])
-    if not roots or any(not p.get('protected') for p in roots):
-        raise IsolationError('Restart requires identified protected main processes; close outside instances manually')
-    selected = {int(p['pid']):p for p in roots}
-    all_processes = status.get('processes',[])
-    changed = True
-    while changed:
-        changed = False
-        for process in all_processes:
-            pid = int(process['pid'])
-            if process.get('protected') and process['ppid'] in selected and pid not in selected:
-                selected[pid] = process
-                changed = True
+    if not roots or any(p.get("owned") is not True or p.get("protected") is not True for p in roots):
+        raise IsolationError("Stop requires a live managed session for every component; close other instances manually")
+    selected = {int(p["pid"]): p for p in roots}
     # Descendants before ancestors; no unrelated same-namespace app is selected.
     def depth(process: dict[str, Any]) -> int:
         value = 0
@@ -53,13 +44,20 @@ def terminate_for_restart(status: dict[str, Any], identifier: str) -> None:
             handles.append((pid,fd))
             path = Path('/proc')/str(pid)
             try:
-                started = path.joinpath('stat').read_text().rsplit(')',1)[1].split()[19]
+                fields = path.joinpath('stat').read_bytes().rsplit(b')', 1)[1].split()
                 if (path.stat().st_uid != os.getuid() or path.joinpath('ns/net').stat().st_ino != namespace
-                    or started != process['start']):
+                    or fields[19].decode() != process['start'] or int(fields[3]) != process['session']):
                     raise IsolationError('Process identity changed; restart refused')
             except FileNotFoundError:
+                # An unreadable or vanished ns file does not authorize signalling a still-live task.
+                handles.pop()
+                os.close(fd)
                 continue
-            signal.pidfd_send_signal(fd,signal.SIGTERM)
+        for _, fd in handles:
+            try:
+                signal.pidfd_send_signal(fd, signal.SIGTERM)
+            except ProcessLookupError:
+                continue
         deadline = time.monotonic()+3
         import select
         while time.monotonic() < deadline:

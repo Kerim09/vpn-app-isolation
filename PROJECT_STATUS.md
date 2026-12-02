@@ -1,3 +1,7 @@
+# 0.2.3 · проверка кандидата
+
+Исходная точка main — 3f4610d; последний подтверждённый prerelease при начале разработки — v0.2.2. Обновлены наблюдение процессов, пользовательские launcher, Qt-интерфейс, диагностика UFW и графические offline-посредники. Доступность XWayland и реального renderer проверяется отдельно. Строгий онлайн и аппаратная совместимость остаются BLOCKED. Следующий шаг — проверить точный DEB на обоих выпусках Ubuntu и сверить отчёт VM загрузчика MAX. Команды: `python3 scripts/check.py`, `python3 scripts/build.py`, `PYTHONPATH=src python3 -m unittest discover -s tests -v`. [Release notes](docs/RELEASE_NOTES_0.2.3.md)
+
 # 0.2.2 · graphical offline pilot
 Published experimental v0.2.2 at 5c83b8f. All eight release CI jobs and downloaded asset checks passed. Real MAX startup remains BLOCKED in the offline VM at dynamic loading. [Release evidence](docs/release-evidence-0.2.2.json).
 

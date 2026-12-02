@@ -1,3 +1,7 @@
+## 0.2.3 · boundaries
+
+Привязка процесса к desktop entry служит наблюдению. Для отправки SIGTERM нужны идентичность сеанса управляемого запуска, проверка netns, PID/starttime и pidfd. После потери достоверной идентичности требуется штатное завершение самим приложением. Разделяемый vai-direct допускает loopback между приложениями этой группы. Строгий online и доступ к камере заблокированы. X11 offline имеет отдельный loopback, cookie и сервер для каждого запуска. [Architecture](docs/SANDBOX_ARCHITECTURE.md)
+
 # Security model / модель безопасности
 
 **0.1.2 is an experimental prerelease; 0.1.1 is the previous prerelease. Mandatory system acceptance is BLOCKED / NOT RUN. Do not replace existing MAX isolation on a working computer yet.**

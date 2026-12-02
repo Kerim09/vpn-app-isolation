@@ -63,6 +63,7 @@ def main() -> None:
     parser.add_argument('--gui', action='store_true', help='Probe the current Qt backend and tray as the desktop user')
     parser.add_argument('--details', action='store_true', help='Include local Qt paths. Keep output private')
     parser.add_argument('--output', type=Path, help='Write a new file with mode 0600')
+    parser.add_argument("--prepare-ufw", action="store_true", help="Include read-only firewall compatibility observations")
     options = parser.parse_args()
     if os.geteuid() == 0 and options.gui:
         parser.error('GUI diagnostics must run as the desktop user')
@@ -81,10 +82,20 @@ def main() -> None:
               "offline_graphical": {
                   "weston_installed": Path("/usr/bin/weston").is_file(),
                   "active_grants": "NOT OBSERVED", "camera": "BLOCKED",
-                  "microphone_modes": ["deny", "terminal-consent-1-to-120s"],
+                  "microphone_modes": ["deny", "terminal-consent-1-to-120s", "manual-graphical-consent"],
                   "playback_modes": ["deny", "ALSA one-way PCM"],
                   "notification_modes": ["deny", "expiring text"],
                   "confirmed_linux_telemetry_rules": 0}}
+    report["managed_processes"] = {
+        "observed": sum(len(rows) for rows in status.get("app_processes", {}).values()),
+        "outside_or_unknown": sum(not p.get("protected") for rows in status.get("app_processes", {}).values() for p in rows)}
+    if options.details:
+        report["app_processes"] = status.get("app_processes", {})
+    report["offline_graphical"]["xwayland_installed"] = Path("/usr/bin/Xwayland").is_file()
+    report["offline_graphical"]["renderer_sandbox"] = "UNCONFIRMED"
+    if options.prepare_ufw:
+        from .firewall.readiness import readiness
+        report["ufw_preparation"] = readiness()
     try:
         report['config_schema'] = json.loads(CONFIG.read_text()).get('schema')
     except (OSError, ValueError, AttributeError):

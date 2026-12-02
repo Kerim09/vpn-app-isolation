@@ -27,3 +27,7 @@ The Camera portal exposes AccessCamera followed by OpenPipeWireRemote. That inte
 | Telemetry | External network unavailable in this pilot | Zero confirmed optional Linux rules | Online functional comparisons require synthetic MAX accounts |
 
 Проверка возможностей машины начинается с `vai-diagnose`. Диагностика отличает наличие Weston от наблюдения активного разрешения. Для камеры следующий этап — доверенный клиент Camera portal, который оставляет PipeWire remote у себя, проверяет доступные узлы и прекращает передачу кадров при отзыве. Общая шина или медиа-сокет сделали бы доступными лишние ресурсы. Политики WirePlumber и доступ к узлам зависят от версии графа и менеджера сеанса. [Camera portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Camera.html) · [PipeWire permissions](https://docs.pipewire.org/page_access.html) · [WirePlumber access](https://pipewire.pages.freedesktop.org/wireplumber/daemon/configuration/access.html)
+
+## 0.2.3 · ручное разрешение
+
+Для нативного Wayland пользователь может запросить запись на 30, 60 или 120 секунд перед одним запуском. Доверенный процесс показывает источник, команду и срок. Закрытие диалога до выдачи означает отказ, после выдачи — отзыв. Терминальная проверка доступна отдельно. Автоматические запросы от MAX, выдача видео, доступ к буферу и выдача разрешения через трей остаются недоступны.

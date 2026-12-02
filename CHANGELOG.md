@@ -1,3 +1,10 @@
+## 0.2.3 · experimental candidate
+
+- Add application-neutral Quick Add, per-app backend choice and process details.
+- Attribute children, unit members, private package executables and previously observed survivors. Require a verified managed session before sending SIGTERM.
+- Preserve effective user desktop metadata, URL/file field codes, reviewed actions and GPU options. Refuse changed or shadowed commands during menu enrollment.
+- Add read-only firewall preparation, a private X11 offline pilot, graphical timed microphone consent and a specific ELF loader error classifier.
+
 # 0.2.2 · experimental · 2026-12-01
 
 - Add vai-wayland, an offline GUI launch action, a nested compositor, real synthetic frame/IPC/file tests and the pinned vendor MAX observation.

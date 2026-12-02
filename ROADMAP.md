@@ -1,3 +1,7 @@
+## 0.2.3
+
+Implemented in source: generic enrollment and backend routing, component observation, safe desktop actions, UFW preparation, manual graphical microphone consent and private X11 pilot. Release gates include installed-package stress, privileged CI and exact artifact verification. Outstanding: per-app online network namespaces, WebEngine renderer evidence, offline instance supervision across daemon restart, camera frames/revoke, real KDE notifications and physical coexistence.
+
 # 0.2.2 · следующий этап строгого MAX
 
 | Этап | Результат и следующий критерий |

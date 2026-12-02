@@ -37,10 +37,11 @@ class ServiceTests(unittest.TestCase):
         fake_engine.marker.read_text.return_value = '{"namespace_inode":99}'
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
-            mocked_launch = Mock(return_value=SimpleNamespace(pid=12345))
+            mocked_launch = Mock(return_value=SimpleNamespace(pid=12345, poll=lambda: None))
             contexts = (patch.object(service,'STATE',root),
                   patch.object(service,'load_config',return_value=config),
                   patch.object(service,'Engine',return_value=fake_engine),
+                  patch.object(service,'snapshot',return_value=[]),
                   patch.object(service,'discover',return_value=([],[])),
                   patch.object(service,'inspect',side_effect=lambda *x: {'state':'BLOCKED','checks':{},'processes':[]}),
                   patch.object(service,'run',return_value='enabled'),

@@ -16,9 +16,24 @@ from .processes import processes
 SAFE_SESSION = {"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "LANG", "LC_ALL", "LC_CTYPE", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP"}
 
 
+def validate_arguments(arguments: list[str]) -> None:
+    if not isinstance(arguments, list) or len(arguments) > 128:
+        raise IsolationError("Invalid arguments")
+    if any(not isinstance(arg, str) or len(arg) > 8192 or "\x00" in arg or "--no-sandbox" in arg or "--disable-setuid-sandbox" in arg for arg in arguments):
+        raise IsolationError("Invalid argument or disabled application sandbox")
+
+
 def validate_app(value: dict[str, Any], uid: int) -> dict[str, Any]:
     required = {"id", "name", "executable", "arguments", "environment", "desktop", "desktop_id", "icon", "method", "supported", "reason"}
-    if set(value) != required or value["supported"] is not True or value["method"] not in {"DEB/native", "manual"}:
+    actions = value.get("actions")
+    if actions is not None:
+        if not isinstance(actions, dict) or len(actions) > 32:
+            raise IsolationError("Invalid desktop actions")
+        for key, arguments in actions.items():
+            if not isinstance(key, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", key):
+                raise IsolationError("Invalid desktop action identifier")
+            validate_arguments(arguments)
+    if set(value) - {"actions"} != required or value["supported"] is not True or value["method"] not in {"DEB/native", "manual"}:
         raise IsolationError("Unsupported application schema/backend")
     for key in ["id", "name", "executable", "desktop", "desktop_id", "icon", "method", "reason"]:
         if not isinstance(value[key], str) or len(value[key]) > 4096 or "\x00" in value[key]:
@@ -43,10 +58,7 @@ def validate_app(value: dict[str, Any], uid: int) -> dict[str, Any]:
     home = Path(pwd.getpwuid(uid).pw_dir)
     if not any(resolved.is_relative_to(root) for root in [Path("/usr"), Path("/opt"), home]):
         raise IsolationError("Executable outside supported application locations")
-    if not isinstance(value["arguments"], list) or len(value["arguments"]) > 128:
-        raise IsolationError("Invalid arguments")
-    if any(not isinstance(arg, str) or len(arg) > 8192 or "\x00" in arg or "--no-sandbox" in arg or "--disable-setuid-sandbox" in arg for arg in value["arguments"]):
-        raise IsolationError("Invalid argument or disabled application sandbox")
+    validate_arguments(value["arguments"])
     env = value["environment"]
     if env not in ({}, {"QTWEBENGINE_CHROMIUM_FLAGS": "--disable-gpu"}):
         raise IsolationError("Unsupported application environment")

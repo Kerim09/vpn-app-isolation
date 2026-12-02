@@ -1,3 +1,7 @@
+## 0.2.3 · process identity and activation
+
+Process attribution combines executable, stable PID/start time, ancestry, private package paths, systemd unit and launch session. Namespace equality is separate evidence. Observation by package or cgroup alone grants no signal authority. D-Bus launch refuses the direct backend when the registry requests offline. A profile change requires observed components to exit. Offline menu activation with external file arguments remains blocked until a broker grants them. [Kernel cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html) · [Desktop Entry Exec](https://specifications.freedesktop.org/desktop-entry/latest/exec-variables.html)
+
 # Architecture decisions
 
 ## ADR-001 — namespace per Unix user/policy group
