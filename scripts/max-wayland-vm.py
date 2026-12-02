@@ -2,7 +2,9 @@
 """Opt-in hosted VM compatibility probe of the pinned vendor DEB. No account or uplink."""
 from contextlib import ExitStack
 import hashlib
+import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -13,6 +15,25 @@ from vpn_app_isolation.offline import filter_fd, namespace_command
 from vpn_app_isolation.wayland import connect_nested, nested_display, terminate
 
 SHA256 = 'b62182541c63e68e763fde49af4825b7946d182f95a219051b4bd07310d98c4e'
+
+
+def loader_failure(output: bytes, code: int) -> str | None:
+    match = re.search(rb"error while loading shared libraries: (lib[A-Za-z0-9_+.\-]{1,120}\.so(?:\.[0-9]+)*):", output)
+    if code and match:
+        name = match[1].decode("ascii")
+        system = Path("/usr/lib/x86_64-linux-gnu", name).is_file()
+        return f"BLOCKED: phase=ELF-loader exit={code} SONAME={name} guest_multiarch_present={system}"
+    return None
+
+
+def elf_inventory(package: Path) -> None:
+    for relative in ("bin/max", "bin/max-service/bin/max-service", "libexec/QtWebEngineProcess"):
+        file = package / relative
+        if not file.is_file():
+            continue
+        tags = subprocess.check_output(["/usr/bin/readelf", "-dW", str(file)], env={"LC_ALL": "C"})
+        needed = re.findall(rb"\(NEEDED\).*?\[(lib[A-Za-z0-9_.+\-]{1,120})\]", tags)
+        print(json.dumps({"component": relative, "DT_NEEDED": [n.decode() for n in needed]}))
 
 
 def probe(deb: Path) -> str:
@@ -26,6 +47,7 @@ def probe(deb: Path) -> str:
         # dpkg-deb extract invokes no vendor maintainer scripts.
         subprocess.run(['/usr/bin/dpkg-deb','-x',str(deb),str(root/'vendor')],check=True)
         package = root/'vendor/usr/share/max'
+        elf_inventory(package)
         parent = subprocess.Popen(['/usr/bin/weston','--no-config','--backend=headless',
                                    '--renderer=pixman','--shell=kiosk','--socket=wayland-7',
                                    '--idle-time=0'], env={'XDG_RUNTIME_DIR':str(runtime),
@@ -51,6 +73,9 @@ def probe(deb: Path) -> str:
                 return 'NOT RUN: process survived observation interval. Window, login and renderer sandbox require verification.'
             log.seek(0)
             output = log.read(65536)
+            missing = loader_failure(output, result.returncode)
+            if missing:
+                return missing
             if result.returncode and b'platform plugin' in output and b'wayland' in output:
                 return 'BLOCKED: vendor process reported an unavailable Wayland QPA plugin.'
             if result.returncode and b'loading shared libraries' in output:
