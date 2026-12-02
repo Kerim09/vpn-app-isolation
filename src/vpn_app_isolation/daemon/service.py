@@ -173,6 +173,7 @@ def main() -> None:
             status["apps"] = {key: {k: v for k, v in app.items() if k != "backend"}
                               for key, app in registry["apps"].items()}
             status["backends"] = {key: app.get("backend", "direct") for key, app in registry["apps"].items()}
+            status["observer_pid_namespace"] = Path("/proc/self/ns/pid").stat().st_ino
             status["processes"], status["app_processes"] = observe_apps(uid)
             status["violations"] = [key for key, values in status["app_processes"].items() if any(not p["protected"] for p in values)]
             return json.dumps(status)

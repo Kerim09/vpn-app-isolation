@@ -7,7 +7,8 @@ import signal
 import time
 from typing import Any
 
-from ..common import NS, IsolationError
+from ..common import IsolationError
+from .client import Client
 
 
 def select_tree(status: dict[str, Any], identifier: str) -> list[dict[str, Any]]:
@@ -32,7 +33,9 @@ def terminate_for_restart(status: dict[str, Any], identifier: str) -> None:
     if os.getuid() == 0:
         raise IsolationError('Restart must run as desktop user')
     values = select_tree(status,identifier)
-    namespace = Path(f'/run/netns/{NS}').stat().st_ino
+    observer_ns = Path('/proc/self/ns/pid').stat().st_ino
+    if status.get('observer_pid_namespace') != observer_ns:
+        raise IsolationError('Observer PID namespace mismatch; stop refused')
     handles: list[tuple[int,int]] = []
     try:
         for process in values:
@@ -42,17 +45,17 @@ def terminate_for_restart(status: dict[str, Any], identifier: str) -> None:
             except ProcessLookupError:
                 continue
             handles.append((pid,fd))
-            path = Path('/proc')/str(pid)
-            try:
-                fields = path.joinpath('stat').read_bytes().rsplit(b')', 1)[1].split()
-                if (path.stat().st_uid != os.getuid() or path.joinpath('ns/net').stat().st_ino != namespace
-                    or fields[19].decode() != process['start'] or int(fields[3]) != process['session']):
-                    raise IsolationError('Process identity changed; restart refused')
-            except FileNotFoundError:
-                # An unreadable or vanished ns file does not authorize signalling a still-live task.
-                handles.pop()
-                os.close(fd)
-                continue
+        # The named network namespace can live under a root-private directory.
+        # Re-observe through the same enrolled UID's system-bus status after
+        # pinning the targets. Only the desktop process can send the signals.
+        fresh = Client().status()
+        if fresh.get("observer_pid_namespace") != observer_ns or not fresh.get("checks", {}).get("identity"):
+            raise IsolationError("Namespace ownership unverified; stop refused")
+        def identity(row: dict[str, Any]) -> tuple:
+            return row["pid"], row["start"], row["session"], row["net"]
+        verified = select_tree(fresh, identifier)
+        if {identity(r) for r in verified} != {identity(r) for r in values}:
+            raise IsolationError("Application components changed; check again before stopping")
         for _, fd in handles:
             try:
                 signal.pidfd_send_signal(fd, signal.SIGTERM)

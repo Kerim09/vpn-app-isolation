@@ -208,6 +208,7 @@ def main():
     finally:
         gui.terminate();gui.wait(timeout=5);gui_log.close()
     verdict('GUI exit leaves service protection running',active('vpn-app-isolation'))
+    component_lifecycle(app)
     if clean:
         stress = command(['runuser','-u','vai-test','--','env','QT_QPA_PLATFORM=offscreen',
                           'XDG_RUNTIME_DIR=/run/user/1000','/usr/bin/python3','-X','faulthandler',
@@ -224,7 +225,6 @@ def main():
     verdict('installed XDG tray autostart entry','--tray' in autostart and 'Exec=' in autostart)
     refused=command(['/usr/bin/vpn-app-isolation','--smoke-test'],False,5)
     verdict('installed GUI refuses root',refused.returncode!=0 and 'never root' in refused.stderr or refused.returncode!=0 and 'must not run as root' in refused.stderr)
-    component_lifecycle(app)
     os.kill(pid,signal.SIGTERM)
     for _ in range(30):
         if not proc.exists(): break
@@ -336,7 +336,7 @@ if __name__=='__main__':
             except Exception: pass
         if Path('/report/gui.log').exists():debug.append(Path('/report/gui.log').read_text())
         Path('/report/debug.txt').write_text('\n'.join(debug))
-        CHECKS.append({'name':'lifecycle completion: '+type(exc).__name__+': '+str(exc)[:180],'status':'FAIL'})
+        CHECKS.append({'name':'lifecycle completion: '+type(exc).__name__+': '+str(exc)[-500:],'status':'FAIL'})
     finally:
         Path('/report/result.json').write_text(json.dumps({'type':'booted-private-systemd-container','checks':CHECKS,'limits':['no actual Plasma/MAX/physical interfaces','authorized bus path uses explicit VM-only Polkit rule']},indent=2)+'\n')
         command(['systemctl','poweroff'],False)

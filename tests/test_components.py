@@ -66,3 +66,18 @@ class ComponentTests(unittest.TestCase):
         rows = [row(41, 1, "/pkg/bin/helper", "100"), row(42, 1, "/other/bin/helper", "105")]
         result = components(rows, "/pkg/bin/app", package=frozenset({"/pkg/bin/helper"}))
         self.assertEqual([(r["pid"], r["owned"]) for r in result], [(41, False)])
+
+    def test_stop_rechecks_netns_after_pinning_and_never_signals_changed_tree(self):
+        from unittest.mock import patch
+        from vpn_app_isolation.launchers.restart import terminate_for_restart
+        proc = dict(pid=100, ppid=1, session=100, net=99, start="9", protected=True, owned=True)
+        ns = Path("/proc/self/ns/pid").stat().st_ino
+        status = {"observer_pid_namespace": ns, "app_processes": {"key": [proc]}, "checks": {"identity": True}}
+        changed = {**status, "app_processes": {"key": [{**proc, "start": "12"}]}}
+        with (patch("os.getuid", return_value=1000), patch("os.pidfd_open", return_value=75),
+              patch("os.close") as close, patch("signal.pidfd_send_signal") as send,
+              patch("vpn_app_isolation.launchers.restart.Client.status", return_value=changed)):
+            with self.assertRaises(IsolationError):
+                terminate_for_restart(status, "key")
+            send.assert_not_called()
+            close.assert_called_once_with(75)
