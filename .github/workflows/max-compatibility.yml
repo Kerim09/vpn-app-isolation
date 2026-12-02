@@ -14,10 +14,12 @@ jobs:
       - name: Disposable compositor and distribution runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y weston bubblewrap libseccomp2 libxcb-xinerama0 libxcb-composite0 libxcb-ewmh2 libva-x11-2 libva-drm2 libvdpau1 libnotify4 libxcb-dri2-0 libopengl0 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxss1
+          sudo apt-get install -y weston xwayland x11-utils bubblewrap libseccomp2 libxcb-xinerama0 libxcb-composite0 libxcb-ewmh2 libva-x11-2 libva-drm2 libvdpau1 libnotify4 libxcb-dri2-0 libopengl0 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxss1
+          sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /usr/lib/vai-vendor-observation
       - name: Observe pinned vendor executable inside an offline namespace
         run: |
           umask 077
           mkdir -p .local
           curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 3000 --output .local/vendor.deb https://download.max.ru/linux/deb/pool/main/m/max/MAX-26.42.0.84483.deb
           /usr/bin/python3 scripts/max-wayland-vm.py --disposable-vm .local/vendor.deb
+          /usr/bin/python3 scripts/max-xcb-vm.py --disposable-vm .local/vendor.deb
