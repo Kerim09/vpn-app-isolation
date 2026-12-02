@@ -33,3 +33,5 @@ The file chooser and vai-file copy selected regular files into or out of /downlo
 ## Private X11 offline pilot
 
 A trusted bootstrap creates an IPv4 loopback listener inside the client netns and sends its descriptor once to the isolated server supervisor. The supervisor relays bytes to a dedicated rootful Xwayland; the application receives no control-channel descriptor. Xwayland receives a nested Weston connection. Only Weston receives the host display connection. Each launch uses a new cookie and distinct net, PID, mount and IPC namespaces. The client has no filesystem or abstract Unix socket creation. Renderer user namespaces and real MAX XCB compatibility remain unverified. [Xwayland architecture](https://wayland.freedesktop.org/docs/book/Xwayland.html)
+
+Direct-only IPv6 is available on ::1 inside the owned namespace for component RPC. The veth and new interfaces retain IPv6 disablement, forwarding is off in this namespace and the independent host guard drops forwarded IPv6. Shared vai-direct is still one trust group. The offline X11 listener uses the client’s separate IPv4 loopback.

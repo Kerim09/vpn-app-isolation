@@ -192,6 +192,11 @@ class Engine:
                     raise IsolationError("Staging namespace ownership changed")
                 self.run(["/usr/sbin/ip", "netns", "delete", temporary.name])
         self.block()
+        # Only loopback needs IPv6 for local RPC. Existing installations can
+        # acquire ::1 without recreating their namespace or widening forwarding.
+        self.run(["/usr/sbin/ip", "netns", "exec", NS, "/usr/sbin/sysctl", "-qw",
+                  "net.ipv6.conf.default.disable_ipv6=1", f"net.ipv6.conf.{PEER}.disable_ipv6=1",
+                  "net.ipv6.conf.all.forwarding=0", "net.ipv6.conf.lo.disable_ipv6=0"])
         self.run(["/usr/sbin/ip", "link", "set", VETH, "up"])
         dns_dir = self.namespace_root / NS
         dns_dir.mkdir(parents=True, mode=0o755, exist_ok=True)

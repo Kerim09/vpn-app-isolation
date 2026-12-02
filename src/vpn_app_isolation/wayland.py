@@ -10,6 +10,7 @@ import re
 import socket
 import stat
 import subprocess
+import signal
 import tempfile
 import time
 
@@ -175,6 +176,9 @@ def main() -> None:
     parser.add_argument("app_id")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
+    def stop(signum: int, frame: object) -> None:
+        raise SystemExit(128 + signum)
+    signal.signal(signal.SIGTERM, stop)
     try:
         params = (Path(pwd.getpwuid(os.getuid()).pw_dir), args.app_id, args.command,
                   Path(os.environ.get("XDG_RUNTIME_DIR", "")), os.environ.get("WAYLAND_DISPLAY", ""))

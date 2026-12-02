@@ -88,6 +88,10 @@ class Window(QMainWindow):
         self.refresh_delay = QTimer(self)
         self.refresh_delay.setSingleShot(True)
         self.refresh_delay.timeout.connect(self.refresh)
+        self.offline_app: str | None = None
+        self.offline_backend: str | None = None
+        self.offline_stop = False
+        self.offline_restart = False
         self.offline = QProcess(self)
         self.offline.setStandardOutputFile(QProcess.nullDevice())
         self.offline.setStandardErrorFile(QProcess.nullDevice())
@@ -152,8 +156,10 @@ class Window(QMainWindow):
         self.poll = None
         self.tray.hide()
         if self.offline.state() != QProcess.ProcessState.NotRunning:
-            self.offline.kill()
-            self.offline.waitForFinished(500)
+            self.offline.terminate()
+            if not self.offline.waitForFinished(1500):
+                self.offline.kill()
+                self.offline.waitForFinished(500)
         self.jobs.close()
 
     def page(self, title: str) -> tuple[QWidget, QVBoxLayout]:
@@ -595,6 +601,14 @@ class Window(QMainWindow):
     def manage_selected(self, restart: bool) -> None:
         try:
             identifier = self.selected()
+            if self.status.get("backends", {}).get(identifier, "direct") != "direct":
+                if self.offline_app != identifier or self.offline.state() != QProcess.ProcessState.Running:
+                    raise IsolationError(self.t("Этот экземпляр должен завершить запустивший его процесс.",
+                                                "Close this instance using its original supervisor."))
+                self.offline_stop = True
+                self.offline_restart = restart
+                self.offline.terminate()
+                return
             client = self.client
             def operation() -> Any:
                 from ..launchers.restart import terminate_for_restart
@@ -688,6 +702,9 @@ class Window(QMainWindow):
             package_root = str(Path(__file__).resolve().parents[2])
             self.offline.setStandardInputFile(QProcess.nullDevice())
             module = "vpn_app_isolation.wayland" if backend == "wayland" else "vpn_app_isolation.offline"
+            self.offline_app = identifier
+            self.offline_backend = self.status.get("backends", {}).get(identifier)
+            self.offline_stop = self.offline_restart = False
             self.offline.start(sys.executable, ['-I', '-c',
                 f'import sys; sys.path[:0] = sys.argv[1:3]; del sys.argv[1:3]; from {module} import main; main()',
                 package_root, str(Path(package_root) / 'vendor'), *options, identifier, *command])
@@ -696,7 +713,15 @@ class Window(QMainWindow):
 
     @Slot(int, QProcess.ExitStatus)
     def offline_finished(self, code: int, status: QProcess.ExitStatus) -> None:
+        identifier, self.offline_app = self.offline_app, None
         if self.closing:
+            return
+        if self.offline_stop:
+            if self.offline_restart and identifier:
+                if self.offline_backend in {"offline", "wayland", "xwayland"} and self.status.get("backends", {}).get(identifier) == self.offline_backend:
+                    self.launch_id(identifier)
+                else:
+                    self.error(self.t("Профиль изменён. Выберите запуск вручную.", "Profile changed. Select launch manually."))
             return
         if code or status != QProcess.ExitStatus.NormalExit:
             self.error(self.t('Ошибка песочницы или команды', 'Sandbox or command failed') + f' ({code})')

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import pwd
 import subprocess
+import signal
 import socket
 from typing import Iterator
 
@@ -145,6 +146,9 @@ def main() -> None:
     parser.add_argument("app_id", help="24 lowercase hexadecimal digits")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
+    def stop(signum: int, frame: object) -> None:
+        raise SystemExit(128 + signum)
+    signal.signal(signal.SIGTERM, stop)
     try:
         result = run(Path(pwd.getpwuid(os.getuid()).pw_dir), args.app_id, args.command)
     except (IsolationError, OSError) as exc:

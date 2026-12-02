@@ -69,3 +69,5 @@ Experimental offline native launcher, portable profile templates, single-file pr
 ## 0.2.1
 
 Bounded Python worker and main-thread Qt result delivery, deterministic callback shutdown, lower tray menu churn, explicit UFW observations and transition logging, and installed vai-diagnose. Adds Ubuntu 26.04 installed upgrade and stress acceptance. Original crash causes remain unconfirmed.
+
+0.2.3 also enables ::1 RPC in the verified direct-only namespace while keeping external IPv6 disabled on its veth. The installed lifecycle lab exercises a synthetic messenger and child, host-instance refusal, actual loopback RPC and desktop-user pidfd stop.

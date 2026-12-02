@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import shutil
 import subprocess
 import time
 
@@ -35,6 +36,62 @@ def active(name):
 def user_call(method,payload=None,username='vai-test'):
     code='import dbus,json; b=dbus.SystemBus();o=b.get_object("io.github.Kerim09.VpnAppIsolation","/io/github/Kerim09/VpnAppIsolation"); f=dbus.Interface(o,"io.github.Kerim09.VpnAppIsolation"); print(getattr(f,'+repr(method)+')(*'+repr([] if payload is None else [payload])+'))'
     return command(['runuser','-u',username,'--','/usr/bin/python3','-I','-c',code],False,20)
+
+
+def component_lifecycle(base_app: dict) -> None:
+    """Booted guest only. Run actual installed main + service with private IPv6 RPC."""
+    root = Path('/opt/vai-component-fixture')
+    root.mkdir()
+    for binary in ('messenger', 'call-service'):
+        shutil.copy2(Path('/usr/bin/python3').resolve(), root/binary)
+    helper = (
+        "import socket,sys,time; "
+        "s=socket.create_connection(('::1',int(sys.argv[1]))); "
+        "s.sendall(b'rpc'); time.sleep(45)"
+    )
+    main = (
+        "import os,socket,subprocess,threading,time; from pathlib import Path; "
+        "threading.Thread(target=time.sleep,args=(45,),daemon=True).start(); "
+        "s=socket.socket(socket.AF_INET6); s.bind(('::1',0)); s.listen(); "
+        f"child=subprocess.Popen([{str(root/'call-service')!r},'-I','-c',{helper!r},str(s.getsockname()[1])]); "
+        "s.settimeout(8); p,_=s.accept(); assert p.recv(3)==b'rpc'; "
+        "Path.home().joinpath('vai-rpc-received').touch(); child.wait()"
+    )
+    app = {**base_app, 'id':'d'*24, 'executable':str(root/'messenger'), 'arguments':['-I','-c',main]}
+    verdict('register synthetic messenger', user_call('Register',json.dumps(app)).returncode == 0)
+    def launch():
+        return user_call('Launch',json.dumps({'id':app['id'],'files':[],'session':{}}))
+    # The unprivileged ordinary instance must block the protected launch.
+    with subprocess.Popen(['runuser','-u','vai-test','--',str(root/'messenger'),'-I','-c',
+                           "import time;from pathlib import Path;Path.home().joinpath('vai-ordinary').touch();time.sleep(30)"]) as outside:
+        try:
+            for _ in range(80):
+                if Path('/home/vai-test/vai-ordinary').exists(): break
+                time.sleep(.05)
+            refused = launch()
+            verdict('preexisting host instance blocks launch',refused.returncode != 0 and
+                    any(p['location'] == 'HOST' for p in json.loads(user_call('Status').stdout)['app_processes'][app['id']]))
+        finally:
+            outside.terminate()
+            outside.wait(timeout=8)
+    verdict('protected synthetic messenger starts', launch().returncode == 0)
+    receipt = Path('/home/vai-test/vai-rpc-received')
+    for _ in range(100):
+        if receipt.is_file(): break
+        time.sleep(.05)
+    rows = json.loads(user_call('Status').stdout)['app_processes'][app['id']]
+    verdict('component RPC on private IPv6 loopback', receipt.is_file())
+    verdict('main and helper identities on actual managed netns', len(rows) == 2 and
+            {p['executable'] for p in rows} == {str(root/'messenger'),str(root/'call-service')} and
+            all(p['owned'] and p['location'] == 'MANAGED' for p in rows) and
+            any(p['threads'] >= 2 for p in rows))
+    stop = ("import sys;sys.path.insert(0,'/usr/lib/vpn-app-isolation');"
+            "from vpn_app_isolation.launchers.client import Client;"
+            "from vpn_app_isolation.launchers.restart import terminate_for_restart;"
+            f"terminate_for_restart(Client().status(),{app['id']!r})")
+    command(['runuser','-u','vai-test','--','/usr/bin/python3','-I','-c',stop])
+    verdict('pidfd stop leaves no observed component', not json.loads(user_call('Status').stdout)['app_processes'][app['id']])
+    verdict('remove stopped synthetic messenger', user_call('Remove',app['id']).returncode == 0)
 
 
 def main():
@@ -167,6 +224,7 @@ def main():
     verdict('installed XDG tray autostart entry','--tray' in autostart and 'Exec=' in autostart)
     refused=command(['/usr/bin/vpn-app-isolation','--smoke-test'],False,5)
     verdict('installed GUI refuses root',refused.returncode!=0 and 'never root' in refused.stderr or refused.returncode!=0 and 'must not run as root' in refused.stderr)
+    component_lifecycle(app)
     os.kill(pid,signal.SIGTERM)
     for _ in range(30):
         if not proc.exists(): break

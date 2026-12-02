@@ -104,8 +104,16 @@ while True:
                     observed = namespace_diagnostics(user.pw_uid,record['namespace_inode'],execute=source_entry)
                     verdict('namespace diagnostics run through pinned unprivileged entry',set(observed)=={'connections','routes6'})
                     verdict('host default route unchanged',before==run(['/usr/sbin/ip','-j','route','show','default','table','main']))
-                    v6 = run(['/usr/sbin/ip','netns','exec',NS,'/usr/sbin/sysctl','-n','net.ipv6.conf.all.disable_ipv6']).strip()
-                    verdict('IPv6 disabled only inside app namespace',v6=='1' and host_v6==run(['/usr/sbin/sysctl','-n','net.ipv6.conf.all.disable_ipv6']))
+                    netcmd = ['/usr/sbin/ip', 'netns', 'exec', NS]
+                    v6 = run([*netcmd, '/usr/sbin/sysctl', '-n', 'net.ipv6.conf.vai-app.disable_ipv6',
+                              'net.ipv6.conf.lo.disable_ipv6', 'net.ipv6.conf.all.forwarding'])
+                    verdict('IPv6 enabled only for namespace loopback', v6.split() == ['1', '0', '0'] and
+                            host_v6 == run(['/usr/sbin/sysctl','-n','net.ipv6.conf.all.disable_ipv6']))
+                    rpc = ('import socket; s=socket.socket(socket.AF_INET6); s.bind(("::1",0)); s.listen(); '
+                           'c=socket.create_connection(s.getsockname()[:2]); p,_=s.accept(); '
+                           'c.sendall(b"rpc"); assert p.recv(3)==b"rpc"')
+                    run([*netcmd, '/usr/bin/python3', '-I', '-c', rpc])
+                    verdict('private IPv6 loopback TCP RPC', True)
                     engine.block()
                     verdict('stop revocation blocks existing runtime',inspect(engine,0)['state']=='BLOCKED' and not packet())
                     restarted = Engine(Path('/var/lib/vpn-app-isolation'),namespace_root=base/'netns-config')
